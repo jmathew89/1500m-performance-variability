@@ -177,7 +177,7 @@ class AthleteSeasonTests(unittest.TestCase):
         self.assertEqual(first["pair_count"], 4)
         self.assertIn("bootstrap_95_percent_interval", first)
         self.assertIn("median_meet_start_gap_days", first)
-        self.assertEqual(first["pairs_with_overlapping_meet_date_ranges"], 0)
+        self.assertEqual(first["pairs_with_nonpositive_minimum_possible_gap"], 0)
 
     def test_reads_csv_and_validates_season(self):
         with tempfile.TemporaryDirectory() as directory:
