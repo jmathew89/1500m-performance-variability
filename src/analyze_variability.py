@@ -309,6 +309,11 @@ def race_spacing_analysis(
         [float(pair["days_between_meet_starts"]) for pair in filtered_pairs],
         [float(pair["absolute_change_seconds"]) for pair in filtered_pairs],
     )
+    winsor_limit = percentile(absolute_changes, 0.95)
+    winsorized_rho = spearman_correlation(
+        gaps,
+        [min(change, winsor_limit) for change in absolute_changes],
+    )
     multi_day_endpoints = sum(
         pair["previous_meet_start_date"] != pair["previous_meet_end_date"]
         or pair["current_meet_start_date"] != pair["current_meet_end_date"]
@@ -346,10 +351,26 @@ def race_spacing_analysis(
             ),
         },
         "outlier_sensitivity": {
-            "pairs_over_20_seconds": len(over_20_pairs),
+            "mean_absolute_change_seconds": round(
+                statistics.mean(absolute_changes), 4
+            ),
             "median_absolute_change_seconds": round(
                 statistics.median(absolute_changes), 4
             ),
+            "first_quartile_absolute_change_seconds": round(
+                percentile(absolute_changes, 0.25), 4
+            ),
+            "third_quartile_absolute_change_seconds": round(
+                percentile(absolute_changes, 0.75), 4
+            ),
+            "ninety_fifth_percentile_absolute_change_seconds": round(
+                winsor_limit, 4
+            ),
+            "maximum_absolute_change_seconds": round(max(absolute_changes), 4),
+            "pairs_over_10_seconds": sum(value > 10 for value in absolute_changes),
+            "pairs_over_15_seconds": sum(value > 15 for value in absolute_changes),
+            "pairs_over_20_seconds": len(over_20_pairs),
+            "pairs_over_30_seconds": sum(value > 30 for value in absolute_changes),
             "median_after_excluding_over_20_seconds": round(
                 statistics.median([
                     float(pair["absolute_change_seconds"])
@@ -358,6 +379,9 @@ def race_spacing_analysis(
             ),
             "spearman_rho_after_excluding_over_20_seconds": (
                 round(filtered_rho, 4) if filtered_rho is not None else None
+            ),
+            "spearman_rho_after_winsorizing_at_p95": (
+                round(winsorized_rho, 4) if winsorized_rho is not None else None
             ),
         },
         "bootstrap_95_percent_interval": interval,
@@ -802,10 +826,13 @@ def write_analysis_outputs(
         "",
         "## Outlier sensitivity",
         "",
-        f"- Pairs with an absolute change over 20 seconds: {spacing['outlier_sensitivity']['pairs_over_20_seconds']}",
-        f"- Median absolute change before exclusion: {spacing['outlier_sensitivity']['median_absolute_change_seconds']} seconds",
+        f"- Mean and median absolute change: {spacing['outlier_sensitivity']['mean_absolute_change_seconds']} and {spacing['outlier_sensitivity']['median_absolute_change_seconds']} seconds",
+        f"- Interquartile range: {spacing['outlier_sensitivity']['first_quartile_absolute_change_seconds']} to {spacing['outlier_sensitivity']['third_quartile_absolute_change_seconds']} seconds",
+        f"- 95th percentile and maximum: {spacing['outlier_sensitivity']['ninety_fifth_percentile_absolute_change_seconds']} and {spacing['outlier_sensitivity']['maximum_absolute_change_seconds']} seconds",
+        f"- Pairs above 10, 15, 20, and 30 seconds: {spacing['outlier_sensitivity']['pairs_over_10_seconds']}, {spacing['outlier_sensitivity']['pairs_over_15_seconds']}, {spacing['outlier_sensitivity']['pairs_over_20_seconds']}, and {spacing['outlier_sensitivity']['pairs_over_30_seconds']}",
         f"- Median after excluding changes over 20 seconds: {spacing['outlier_sensitivity']['median_after_excluding_over_20_seconds']} seconds",
         f"- Spearman correlation after excluding those pairs: {spacing['outlier_sensitivity']['spearman_rho_after_excluding_over_20_seconds']}",
+        f"- Spearman correlation after winsorizing at the 95th percentile: {spacing['outlier_sensitivity']['spearman_rho_after_winsorizing_at_p95']}",
     ])
     lines.extend([
         "",
