@@ -121,7 +121,7 @@ The source recommends gender-stratified analysis. Pair-level changes and athlete
 
 ## Generated figures and analysis outputs
 
-The automated workflow generates the three figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [GitHub Actions workflow page](https://github.com/jmathew89/1500m-performance-variability/actions/workflows/tests.yml). Open the latest successful run. Artifacts are temporary and expire after the retention period shown by GitHub Actions.
+The automated workflow generates the four figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [GitHub Actions workflow page](https://github.com/jmathew89/1500m-performance-variability/actions/workflows/tests.yml). Open the latest successful run. Artifacts are temporary and expire after the retention period shown by GitHub Actions.
 
 ## Reproducibility
 
