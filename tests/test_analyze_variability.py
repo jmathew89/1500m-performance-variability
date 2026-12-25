@@ -9,6 +9,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from analyze_variability import (  # noqa: E402
     analyze_records,
+    average_ranks,
+    race_spacing_analysis,
+    spearman_correlation,
     bootstrap_confidence_intervals,
     group_athlete_seasons,
     read_processed_results,
@@ -98,6 +101,29 @@ class AthleteSeasonTests(unittest.TestCase):
             self.assertLessEqual(
                 interval["lower_95_percent"], interval["upper_95_percent"]
             )
+
+    def test_days_between_successive_races(self):
+        _, pairs = summarize_athlete_season("A", 2025, self.rows[:3])
+        self.assertEqual(pairs[0]["days_between_races"], 14)
+        self.assertEqual(pairs[1]["days_between_races"], 17)
+
+    def test_spearman_correlation_handles_order_and_ties(self):
+        self.assertAlmostEqual(spearman_correlation([1, 2, 3], [10, 20, 30]), 1.0)
+        self.assertAlmostEqual(spearman_correlation([1, 2, 2, 4], [4, 3, 3, 1]), -1.0)
+        self.assertIsNone(spearman_correlation([1, 1, 1], [2, 3, 4]))
+
+    def test_race_spacing_analysis_is_reproducible(self):
+        rows = self.rows[:3] + [
+            make_row("D", 2025, "7", "2025-03-03", 270.0),
+            make_row("D", 2025, "8", "2025-03-13", 268.0),
+            make_row("D", 2025, "9", "2025-03-23", 267.0),
+        ]
+        _, summaries, pairs = analyze_records(rows)
+        first = race_spacing_analysis(pairs, summaries, repetitions=200, seed=19)
+        second = race_spacing_analysis(pairs, summaries, repetitions=200, seed=19)
+        self.assertEqual(first, second)
+        self.assertEqual(first["pair_count"], 4)
+        self.assertIn("bootstrap_95_percent_interval", first)
 
     def test_reads_csv_and_validates_season(self):
         with tempfile.TemporaryDirectory() as directory:
