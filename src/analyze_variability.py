@@ -445,7 +445,7 @@ def write_analysis_outputs(
         "| Minimum races | Athlete-season groups | Distinct athletes | Successive pairs | "
         "Median absolute pair change (seconds) |",
         "|---:|---:|---:|---:|---:|",
-    ]
+    ])
     for threshold in SENSITIVITY_THRESHOLDS:
         cohort = result["cohorts"][f"{threshold}_plus_races"]
         lines.append(
