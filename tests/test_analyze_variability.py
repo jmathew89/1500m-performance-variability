@@ -9,6 +9,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from analyze_variability import (  # noqa: E402
     analyze_records,
+    bootstrap_confidence_intervals,
     group_athlete_seasons,
     read_processed_results,
     summarize_athlete_season,
@@ -81,6 +82,22 @@ class AthleteSeasonTests(unittest.TestCase):
         two_plus = result["cohorts"]["2_plus_races"]
         self.assertEqual(two_plus["athlete_season_groups"], 2)
         self.assertEqual(two_plus["successive_pairs"], 3)
+
+    def test_cluster_bootstrap_is_reproducible_and_returns_intervals(self):
+        rows = self.rows[:3] + [
+            make_row("D", 2025, "7", "2025-03-03", 270.0),
+            make_row("D", 2025, "8", "2025-03-13", 268.0),
+            make_row("D", 2025, "9", "2025-03-23", 267.0),
+        ]
+        _, summaries, pairs = analyze_records(rows)
+        first = bootstrap_confidence_intervals(summaries, pairs, repetitions=200, seed=7)
+        second = bootstrap_confidence_intervals(summaries, pairs, repetitions=200, seed=7)
+        self.assertEqual(first, second)
+        self.assertIn("median_within_season_sd_seconds", first)
+        for interval in first.values():
+            self.assertLessEqual(
+                interval["lower_95_percent"], interval["upper_95_percent"]
+            )
 
     def test_reads_csv_and_validates_season(self):
         with tempfile.TemporaryDirectory() as directory:
