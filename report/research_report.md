@@ -179,9 +179,7 @@ The corresponding athlete-season summaries are:
 | F | 8.1755 seconds | 2.3975% | 8.36 seconds |
 | M | 4.582 seconds | 1.6516% | 4.98 seconds |
 
-Gender-specific athlete-cluster bootstrap intervals for the pair-level medians are included in the generated JSON and Markdown summaries. These descriptive differences should not be interpreted as evidence that one group is inherently more or less consistent. The dataset does not control for differences in athlete composition, race schedules, performance levels, or completeness of recorded results.
-
-The recorded female and male categories have different sample sizes. These descriptive differences should not be interpreted as evidence that one group is inherently more or less consistent. The dataset does not control for differences in athlete composition, race schedules, performance levels, or the completeness of recorded results.
+These descriptive differences should not be interpreted as evidence that one group is inherently more or less consistent. The dataset does not control for differences in athlete composition, race schedules, performance levels, or completeness of recorded results.
 
 ### Results by season
 
