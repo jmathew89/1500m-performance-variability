@@ -10,7 +10,7 @@ The dataset is licensed under the **Creative Commons Attribution 4.0 Internation
 
 ## Changes made in this project
 
-The project filters the source tables to outdoor-track 1500m results dated from August 1, 2023 through July 31, 2026. It joins athlete gender and meet metadata, converts result times to seconds, and retains only the fastest 1500m entry for an athlete at a given meet if multiple entries exist. The cleaned file is an adapted extract, not the full NRCD dataset.
+The project filters the source tables to outdoor-track 1500m results at meets whose start dates fall from August 1, 2023 through July 31, 2026. It joins athlete gender and meet metadata, converts result times to seconds, and retains only the fastest 1500m entry for an athlete at a given meet if multiple entries exist. Both meet start and end dates are retained because the source does not provide the individual event date for each 1500m result. The cleaned file is an adapted extract, not the full NRCD dataset.
 
 ## Pinned source
 
@@ -18,9 +18,10 @@ The project filters the source tables to outdoor-track 1500m results dated from 
 - Repository: https://github.com/National-Running-Club-Database/national_running_club_database_public_dataset
 - Commit: `d275327dba49d9f0afd5a614515b74ae949bbcd6`
 - Source files: `result.csv`, `athlete.csv`, and `meet.csv`
+- Season label: calendar year of meet start date. All selected result dates fall February through May, so this label does not split the observed annual outdoor season across the August 1 to July 31 boundary.
 - Dataset record: https://zenodo.org/records/17917357
 
-The source files are downloaded from raw GitHub URLs that include the pinned commit hash. This prevents the input data from silently changing if the source repository's default branch is updated later.
+The source files are downloaded from raw GitHub URLs that include the pinned commit hash. The downloaded or cached bytes are also checked against the exact Git blob SHA-1 values for `result.csv`, `athlete.csv`, and `meet.csv`. This detects truncated, corrupted, or mismatched files and prevents the input data from silently changing if the source repository's default branch is updated later.
 
 ## Attribution note
 
