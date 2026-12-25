@@ -12,7 +12,9 @@ The analysis uses NRCD Public Anonymized Dataset v2.1.0, pinned to source commit
 |---|---|
 | `result.csv` | `41f5facbc8d11e91c9023497713d3a5d98115710` |
 | `athlete.csv` | `4ee8d27d58e470b8430ccc28742426ba8393773a` |
-| `meet.csv` | `e27035d34633c3a3624464243dc225a523cb5160` | The preparation script checks each downloaded or cached file against its exact Git blob SHA-1 identifier before processing it. This detects a mismatched or damaged local input and prevents an unpinned source update from silently changing the analysis.
+| `meet.csv` | `e27035d34633c3a3624464243dc225a523cb5160` |
+
+The preparation script checks each downloaded or cached file against its exact Git blob SHA-1 identifier before processing it. This detects a mismatched or damaged local input and prevents an unpinned source update from silently changing the analysis.
 
 The source datasheet identifies `running_event_id = 11` as the 1500m event and `sport_id = 3` as Outdoor Track. It also states that the public dataset contains approved NRCD results, is NIRCA-centric rather than a census of collegiate running, and recommends gender-stratified analysis.
 
@@ -88,7 +90,7 @@ The pair-level medians also differ by source gender category. The F category con
 
 ## Verification status
 
-The updated GitHub Actions pipeline completed successfully with all **23 unit tests passing**. The workflow also downloaded and verified the pinned source-file hashes, regenerated the prepared data, analysis tables, JSON and Markdown summaries, and all three figures.
+The updated GitHub Actions pipeline completed successfully with all **23 unit tests passing**. The workflow also downloaded and verified the pinned source-file hashes, regenerated the prepared data, analysis tables, JSON and Markdown summaries, and all four figures.
 
 ## Corrections made during the audit
 
