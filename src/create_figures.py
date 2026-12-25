@@ -1,0 +1,99 @@
+"""Generate publication-ready exploratory figures for the 1500m analysis."""
+
+from __future__ import annotations
+
+import csv
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+ROOT = Path(__file__).resolve().parents[1]
+SUMMARY_PATH = ROOT / "data" / "processed" / "athlete_season_summaries.csv"
+PAIRS_PATH = ROOT / "data" / "processed" / "successive_race_comparisons.csv"
+FIGURE_DIR = ROOT / "outputs" / "figures"
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    if not path.exists():
+        raise FileNotFoundError(f"Missing {path}. Run the preparation and analysis scripts first.")
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def main() -> None:
+    summaries = read_csv(SUMMARY_PATH)
+    pairs = read_csv(PAIRS_PATH)
+    primary_keys = {
+        (row["athlete_id"], int(row["season"]))
+        for row in summaries if int(row["race_count"]) >= 3
+    }
+    primary_pairs = [
+        row for row in pairs
+        if (row["athlete_id"], int(row["season"])) in primary_keys
+    ]
+    if not primary_pairs:
+        raise ValueError("No successive-race pairs found for the primary cohort.")
+
+    FIGURE_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Figure 1: pooled distribution of absolute adjacent-race changes.
+    changes = [float(row["absolute_change_seconds"]) for row in primary_pairs]
+    median_change = sorted(changes)[len(changes) // 2]
+    fig, ax = plt.subplots(figsize=(8.5, 5.2))
+    ax.hist(changes, bins=24, edgecolor="white", linewidth=0.7)
+    ax.axvline(
+        median_change, linestyle="--", linewidth=2,
+        label=f"Median = {median_change:.2f} s",
+    )
+    ax.set_title("Absolute change between successive 1500m performances")
+    ax.set_xlabel("Absolute time change (seconds)")
+    ax.set_ylabel("Number of successive-race pairs")
+    ax.legend(frameon=False)
+    ax.grid(axis="y", alpha=0.2)
+    fig.tight_layout()
+    fig.savefig(FIGURE_DIR / "successive_change_distribution.png", dpi=200)
+    fig.savefig(FIGURE_DIR / "successive_change_distribution.svg")
+    plt.close(fig)
+
+    # Figure 2: athlete-season SD distributions by calendar year.
+    by_season: dict[int, list[float]] = defaultdict(list)
+    for row in summaries:
+        if int(row["race_count"]) >= 3:
+            by_season[int(row["season"])].append(float(row["sample_sd_seconds"]))
+    seasons = sorted(by_season)
+    if not seasons:
+        raise ValueError("No eligible athlete-seasons available for the season plot.")
+
+    fig, ax = plt.subplots(figsize=(8.5, 5.2))
+    box_data = [by_season[season] for season in seasons]
+    ax.boxplot(
+        box_data,
+        tick_labels=[f"{season}\n(n={len(by_season[season])})" for season in seasons],
+        showfliers=False,
+        patch_artist=False,
+    )
+    ax.set_title("Within-season 1500m time variability by season")
+    ax.set_xlabel("Calendar-year season")
+    ax.set_ylabel("Athlete-season sample standard deviation (seconds)")
+    ax.grid(axis="y", alpha=0.2)
+    ax.text(
+        0.99, 0.98,
+        "2026 is a partial season",
+        transform=ax.transAxes,
+        ha="right", va="top", fontsize=9,
+    )
+    fig.tight_layout()
+    fig.savefig(FIGURE_DIR / "within_season_sd_by_year.png", dpi=200)
+    fig.savefig(FIGURE_DIR / "within_season_sd_by_year.svg")
+    plt.close(fig)
+
+    print(f"Generated figures from {len(primary_pairs)} primary-cohort pairs.")
+    print(f"Figures saved to {FIGURE_DIR}")
+
+
+if __name__ == "__main__":
+    main()
