@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import math
+import random
 import statistics
 from collections import defaultdict
 from datetime import date
@@ -234,6 +235,88 @@ def describe_cohort(
     return result
 
 
+def bootstrap_confidence_intervals(
+    summaries: list[dict[str, Any]],
+    pairs: list[dict[str, Any]],
+    repetitions: int = 2000,
+    seed: int = 20261224,
+) -> dict[str, dict[str, float]]:
+    """Cluster-bootstrap primary-cohort medians by distinct athlete ID.
+
+    All athlete-seasons belonging to a sampled athlete travel together.
+    Percentile intervals describe resampling uncertainty within this dataset;
+    they do not correct for incomplete or non-random database coverage.
+    """
+    if repetitions < 100:
+        raise ValueError("Use at least 100 bootstrap repetitions.")
+
+    eligible = [row for row in summaries if row["race_count"] >= PRIMARY_MIN_RACES]
+    by_athlete: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in eligible:
+        by_athlete[str(row["athlete_id"])].append(row)
+    athlete_ids = sorted(by_athlete)
+    if len(athlete_ids) < 2:
+        return {}
+
+    eligible_keys = {
+        (str(row["athlete_id"]), int(row["season"])) for row in eligible
+    }
+    pair_by_athlete: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for pair in pairs:
+        key = (str(pair["athlete_id"]), int(pair["season"]))
+        if key in eligible_keys:
+            pair_by_athlete[str(pair["athlete_id"])].append(pair)
+
+    rng = random.Random(seed)
+    samples: dict[str, list[float]] = {
+        "median_within_season_sd_seconds": [],
+        "median_within_season_cv_percent": [],
+        "median_athlete_season_absolute_change_seconds": [],
+        "pair_level_median_absolute_change_seconds": [],
+    }
+
+    for _ in range(repetitions):
+        sampled_ids = [rng.choice(athlete_ids) for _ in athlete_ids]
+        sampled_summaries = [
+            row for athlete_id in sampled_ids for row in by_athlete[athlete_id]
+        ]
+        sampled_pairs = [
+            pair for athlete_id in sampled_ids for pair in pair_by_athlete[athlete_id]
+        ]
+        values = {
+            "median_within_season_sd_seconds": [
+                float(row["sample_sd_seconds"]) for row in sampled_summaries
+            ],
+            "median_within_season_cv_percent": [
+                float(row["coefficient_of_variation_percent"])
+                for row in sampled_summaries
+            ],
+            "median_athlete_season_absolute_change_seconds": [
+                float(row["median_absolute_successive_change_seconds"])
+                for row in sampled_summaries
+                if row["median_absolute_successive_change_seconds"] != ""
+            ],
+            "pair_level_median_absolute_change_seconds": [
+                float(pair["absolute_change_seconds"]) for pair in sampled_pairs
+            ],
+        }
+        for name, observations in values.items():
+            if observations:
+                samples[name].append(statistics.median(observations))
+
+    intervals: dict[str, dict[str, float]] = {}
+    for name, observations in samples.items():
+        ordered = sorted(observations)
+        if ordered:
+            low_index = round(0.025 * (len(ordered) - 1))
+            high_index = round(0.975 * (len(ordered) - 1))
+            intervals[name] = {
+                "lower_95_percent": round(ordered[low_index], 4),
+                "upper_95_percent": round(ordered[high_index], 4),
+            }
+    return intervals
+
+
 def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Compute athlete-season summaries, pair comparisons, and cohort metrics."""
     groups = group_athlete_seasons(records)
@@ -250,6 +333,7 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         )
         for threshold in SENSITIVITY_THRESHOLDS
     }
+    bootstrap_intervals = bootstrap_confidence_intervals(summaries, all_pairs)
     return {
         "research_question": (
             "How much do collegiate club runners' 1500m performances change "
@@ -270,6 +354,11 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "all_athlete_season_groups": len(summaries),
         "cohorts": cohorts,
+        "primary_cohort_bootstrap_95_percent_intervals": bootstrap_intervals,
+        "bootstrap_method": (
+            "2,000 percentile bootstrap resamples of distinct athlete IDs; all "
+            "athlete-seasons for a sampled athlete are retained together."
+        ),
     }, summaries, all_pairs
 
 
@@ -328,6 +417,29 @@ def write_analysis_outputs(
         f"- Median absolute successive percentage change across all pairs: "
         f"{primary['pair_level_median_absolute_change_percent']}%",
         "",
+        "## Athlete-cluster bootstrap intervals",
+        "",
+        "Percentile 95% intervals from 2,000 resamples of distinct athlete IDs. "
+        "All seasons for a sampled athlete are kept together.",
+        "",
+        "| Estimate | 95% bootstrap interval |",
+        "|---|---:|",
+    ]
+    interval_labels = {
+        "median_within_season_sd_seconds": "Median within-season SD (seconds)",
+        "median_within_season_cv_percent": "Median within-season CV (%)",
+        "median_athlete_season_absolute_change_seconds": "Median athlete-season absolute change (seconds)",
+        "pair_level_median_absolute_change_seconds": "Median pair absolute change (seconds)",
+    }
+    for key, label in interval_labels.items():
+        interval = result["primary_cohort_bootstrap_95_percent_intervals"].get(key)
+        if interval:
+            lines.append(
+                f"| {label} | {interval['lower_95_percent']} to "
+                f"{interval['upper_95_percent']} |"
+            )
+    lines.extend([
+        "",
         "## Cohort sensitivity checks",
         "",
         "| Minimum races | Athlete-season groups | Distinct athletes | Successive pairs | "
@@ -380,6 +492,8 @@ def write_analysis_outputs(
         "Race times can vary with training phase, tactics, competition, weather, "
         "track conditions, and other factors. Some athletes appear in more than one "
         "season, so athlete-season groups are not all independent.",
+        "",
+        "Bootstrap intervals resample distinct athlete IDs and retain all seasons for each sampled athlete. They quantify resampling uncertainty within this observed dataset; they do not correct for incomplete or non-random database coverage. Repeated bootstrap draws of the same athlete are treated as repeated clusters.",
         "",
         "Trend residual standard error is calculated from an ordinary least-squares fit of time against elapsed calendar days, using residual sum of squares divided by n minus 2. It is available only for athlete-seasons with at least three races. The linear model is a simple descriptive adjustment, not a model of training or fitness.",
         "",
