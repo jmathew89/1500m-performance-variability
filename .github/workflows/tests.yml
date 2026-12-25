@@ -16,5 +16,7 @@ jobs:
           python-version: "3.12"
       - name: Download and prepare the pinned dataset
         run: python src/prepare_data.py
+      - name: Run the variability analysis
+        run: python src/analyze_variability.py
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
