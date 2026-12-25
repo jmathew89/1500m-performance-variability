@@ -105,7 +105,56 @@ def main() -> None:
     fig.savefig(FIGURE_DIR / "race_gap_vs_absolute_change.svg")
     plt.close(fig)
 
-    print(f"Generated figures from {len(primary_pairs)} primary-cohort pairs.")
+    # Figure 4: compare pair-level absolute changes by source gender category.
+    # The source recommends stratified analysis; the pooled distribution is secondary.
+    from statistics import median
+
+    gender_changes: dict[str, list[float]] = {"F": [], "M": []}
+    for row in primary_pairs:
+        category = row["gender"]
+        if category in gender_changes:
+            gender_changes[category].append(float(row["absolute_change_seconds"]))
+
+    categories = ["F", "M"]
+    if any(not gender_changes[category] for category in categories):
+        raise ValueError("Both F and M source categories are required for the gender comparison figure.")
+
+    labels = [
+        f"{category} (n={len(gender_changes[category])}, median={median(gender_changes[category]):.2f} s)"
+        for category in categories
+    ]
+    fig, ax = plt.subplots(figsize=(8.5, 5.2))
+    box_data = [gender_changes[category] for category in categories]
+    ax.boxplot(
+        box_data,
+        vert=False,
+        tick_labels=labels,
+        showfliers=False,
+        widths=0.5,
+    )
+    # Deterministic vertical jitter displays the individual pair values without
+    # changing the underlying data or adding a random dependency.
+    for position, category in enumerate(categories, start=1):
+        values = gender_changes[category]
+        offsets = [(((index * 37) % 101) / 100.0 - 0.5) * 0.34 for index in range(len(values))]
+        ax.scatter(
+            values,
+            [position + offset for offset in offsets],
+            alpha=0.28,
+            s=16,
+            edgecolors="none",
+        )
+    ax.set_title("Absolute change by source gender category")
+    ax.set_xlabel("Absolute time change (seconds)")
+    ax.set_ylabel("Source gender category")
+    ax.set_xlim(left=0)
+    ax.grid(axis="x", alpha=0.2)
+    fig.tight_layout()
+    fig.savefig(FIGURE_DIR / "gender_pair_change_distribution.png", dpi=200)
+    fig.savefig(FIGURE_DIR / "gender_pair_change_distribution.svg")
+    plt.close(fig)
+
+    print(f"Generated four figures from {len(primary_pairs)} primary-cohort pairs.")
     print(f"Figures saved to {FIGURE_DIR}")
 
 
