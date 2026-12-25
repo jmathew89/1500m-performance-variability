@@ -46,7 +46,7 @@ On the first run, preparation downloads the source tables into `data/raw/nrcd_v2
 - `outputs/analysis_summary.json`
 - `outputs/analysis_summary.md`
 - `outputs/figures/successive_change_distribution.png` and `.svg`
-- `outputs/figures/within_season_sd_by_year.png` and `.svg`
+- `outputs/figures/within_season_sd_by_year.png` and `.svg`\n- `outputs/figures/race_gap_vs_absolute_change.png` and `.svg`
 
 Use `python src/prepare_data.py --refresh` to download the pinned source files again. To rerun analysis without downloading data, run only `python src/analyze_variability.py`.
 
@@ -81,7 +81,7 @@ A successive change is calculated as the later time minus the earlier time. A po
 
 The analysis reports two different summaries of successive changes. Athlete-season medians give each athlete-season equal weight. Pair-level medians pool all successive comparisons, so athlete-seasons with more recorded races contribute more pairs. Both are reported rather than conflated.
 
-Men's and women's results are summarized separately. Comparisons between groups are descriptive and must be interpreted cautiously because the available sample sizes differ. The report also discusses the trend-adjusted measure and its limitations.
+Men's and women's results are summarized separately. Comparisons between groups are descriptive and must be interpreted cautiously because the available sample sizes differ. The report also discusses the trend-adjusted measure and its limitations. An exploratory Spearman rank correlation tests whether the number of days between successive races is associated with the absolute time change. Its confidence interval resamples distinct athletes as clusters; the result is not interpreted causally.
 
 ## Scope and limitations
 
@@ -117,7 +117,7 @@ Men's and women's results are summarized separately. Comparisons between groups 
 
 ## Generated figures and analysis outputs
 
-The automated workflow generates the two figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [latest successful workflow run](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723295325). The artifact is temporary and expires after the retention period shown by GitHub Actions.
+The automated workflow generates the three figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [latest successful workflow run](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723295325). The artifact is temporary and expires after the retention period shown by GitHub Actions.
 
 ## Reproducibility
 
