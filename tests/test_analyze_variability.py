@@ -146,6 +146,9 @@ class AthleteSeasonTests(unittest.TestCase):
             make_row("E", 2025, "10", "2025-03-04", 310.0, "F"),
             make_row("E", 2025, "11", "2025-03-14", 308.0, "F"),
             make_row("E", 2025, "12", "2025-03-24", 309.0, "F"),
+            make_row("C", 2025, "13", "2025-03-05", 315.0, "F"),
+            make_row("C", 2025, "14", "2025-03-15", 313.0, "F"),
+            make_row("C", 2025, "15", "2025-03-25", 314.0, "F"),
         ]
         _, summaries, pairs = analyze_records(rows)
         first = bootstrap_gender_pair_intervals(
