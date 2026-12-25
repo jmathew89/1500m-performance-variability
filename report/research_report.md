@@ -61,21 +61,13 @@ The main unit is the athlete-season. This gives each athlete-season equal weight
 
 ### Within-season standard deviation
 
-For each athlete-season, I calculated the sample standard deviation of its recorded 1500m times. This measures the spread of the times around that athlete-season's mean. I also calculated the coefficient of variation:
-
-The coefficient of variation is calculated as sample standard deviation divided by mean time, multiplied by 100.
-
-where (s) is the sample standard deviation and (\bar{x}) is the mean time. The coefficient of variation expresses the spread relative to the athlete-season's average time.
+For each athlete-season, I calculated the sample standard deviation of its recorded 1500m times. This measures the spread of the times around that athlete-season's mean. I also calculated the coefficient of variation, defined as the sample standard deviation divided by the mean time and multiplied by 100. This expresses the spread relative to the athlete-season's average time.
 
 Standard deviation does not distinguish between irregular fluctuation and a steady improvement or decline over the season. It is therefore not treated as the only measure of variability.
 
 ### Successive-race changes
 
-Performances were ordered by meet date. For each adjacent pair, the change was calculated as:
-
-The change is calculated as current time minus previous time (in seconds).
-
-A positive value means the later time was slower. A negative value means the later time was faster. Absolute changes were used when summarizing the typical size of a change, regardless of direction. Percentage change was calculated relative to the previous time.
+Performances were ordered by meet date. For each adjacent pair, the change was calculated as current time minus previous time, in seconds. A positive value means the later time was slower. A negative value means the later time was faster. Absolute changes were used when summarizing the typical size of a change, regardless of direction. Percentage change was calculated relative to the previous time.
 
 Two summaries are reported:
 1. The median of each athlete-season's own median absolute successive change. This gives every athlete-season equal weight.
@@ -85,11 +77,7 @@ These statistics answer slightly different questions and should not be treated a
 
 ### Adjustment for a linear time trend
 
-For athlete-seasons with at least three races and more than one distinct race date, I fitted an ordinary least-squares line relating time in seconds to elapsed calendar days. The slope is reported as seconds per 30 days. I then calculated the residual standard error:
-
-The residual standard error is the square root of the residual sum of squares divided by (n - 2).
-
-This measures the typical size of the deviations around the fitted linear trend, using the conventional residual degrees of freedom for a line with an intercept and slope. It is a descriptive adjustment, not a physiological model. With only three races, it is based on one residual degree of freedom and can be unstable. It is therefore a supplementary result rather than the primary measure.
+For athlete-seasons with at least three races and more than one distinct race date, I fitted an ordinary least-squares line relating time in seconds to elapsed calendar days. The slope is reported as seconds per 30 days. I then calculated the residual standard error as the square root of the residual sum of squares divided by (n - 2). This measures the typical size of the deviations around the fitted linear trend, using the conventional residual degrees of freedom for a line with an intercept and slope. It is a descriptive adjustment, not a physiological model. With only three races, it is based on one residual degree of freedom and can be unstable. It is therefore a supplementary result rather than the primary measure.
 
 ## 4. Results
 
