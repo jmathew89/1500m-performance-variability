@@ -2,6 +2,10 @@
 
 A reproducible descriptive study of how collegiate club runners' outdoor 1500m performances change between successive competitions within the same track season.
 
+## Research report
+
+The complete research report, including methods, results, sensitivity checks, and limitations, is available in [`report/research_report.md`](report/research_report.md).
+
 ## Research question
 
 **How much do collegiate club runners' 1500m performances change between successive competitions within an outdoor track season?**
@@ -66,12 +70,13 @@ For each athlete-season, the analysis calculates:
 - Sample standard deviation and coefficient of variation.
 - Median absolute change between successive race times.
 - Median absolute percentage change between successive race times.
+- Linear trend across race dates and residual standard error around that trend, for eligible athlete-seasons.
 
 A successive change is calculated as the later time minus the earlier time. A positive change means the later performance was slower. Percentage change is relative to the earlier time.
 
 The analysis reports two different summaries of successive changes. Athlete-season medians give each athlete-season equal weight. Pair-level medians pool all successive comparisons, so athlete-seasons with more recorded races contribute more pairs. Both are reported rather than conflated.
 
-Men's and women's results are summarized separately. Comparisons between groups will be cautious because the available sample sizes differ.
+Men's and women's results are summarized separately. Comparisons between groups are descriptive and must be interpreted cautiously because the available sample sizes differ. The report also discusses the trend-adjusted measure and its limitations.
 
 ## Scope and limitations
 
