@@ -43,11 +43,11 @@ The season is defined as the calendar year of the meet date. An athlete can ther
 
 The analysis uses three minimum-race thresholds:
 
-| Cohort | Athlete-season groups | Distinct athletes | Performances | Successive pairs |
-|---|---:|---:|---:|---:|
-| At least 2 races | 775 | 659 | Not used as primary | 1,075 |
-| At least 3 races (primary) | 233 | 213 | 766 | 533 |
-| At least 4 races | 56 | 55 | Not used as primary | 179 |
+| Cohort | Athlete-season groups | Distinct athletes | Successive pairs |
+|---|---:|---:|---:|
+| At least 2 races | 775 | 659 | 1,075 |
+| At least 3 races (primary) | 233 | 213 | 533 |
+| At least 4 races | 56 | 55 | 179 |
 
 The primary cohort requires at least three recorded races because two observations provide only one successive comparison and do not support a useful within-season variability summary. The two-race and four-race thresholds are retained as sensitivity checks.
 
