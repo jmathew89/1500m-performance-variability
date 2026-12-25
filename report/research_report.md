@@ -79,6 +79,12 @@ These statistics answer slightly different questions and should not be treated a
 
 For athlete-seasons with at least three races and more than one distinct race date, I fitted an ordinary least-squares line relating time in seconds to elapsed calendar days. The slope is reported as seconds per 30 days. I then calculated the residual standard error as the square root of the residual sum of squares divided by (n - 2). This measures the typical size of the deviations around the fitted linear trend, using the conventional residual degrees of freedom for a line with an intercept and slope. It is a descriptive adjustment, not a physiological model. With only three races, it is based on one residual degree of freedom and can be unstable. It is therefore a supplementary result rather than the primary measure.
 
+### Athlete-cluster bootstrap intervals
+
+To quantify resampling uncertainty, I used 2,000 percentile bootstrap resamples of distinct athlete IDs in the primary cohort. When an athlete was selected, all of that athlete's qualifying athlete-seasons were included together. This preserves the dependence between multiple seasons contributed by the same athlete. The interval endpoints are the 2.5th and 97.5th percentiles of the bootstrap estimates.
+
+These intervals describe how the estimates vary under resampling of athletes represented in this dataset. They do not correct for missing races, non-random database coverage, or other sources of selection bias. They should not be interpreted as a guarantee that the true value for all collegiate club runners lies within the interval.
+
 ## 4. Results
 
 ### Primary cohort
@@ -94,6 +100,17 @@ The primary cohort contains 233 athlete-season groups, representing 213 distinct
 | Median athlete-season median absolute successive change | 6.26 seconds |
 | Median absolute change across all successive pairs | 4.98 seconds |
 | Median absolute percentage change across all successive pairs | 1.742% |
+
+The athlete-cluster bootstrap produced the following 95% percentile intervals:
+
+| Estimate | 95% bootstrap interval |
+|---|---:|
+| Median within-season standard deviation | 4.683 to 5.963 seconds |
+| Median within-season coefficient of variation | 1.6206% to 2.0822% |
+| Median athlete-season median absolute successive change | 5.285 to 6.84 seconds |
+| Median pooled pair absolute change | 4.51 to 5.75 seconds |
+
+The interval for the pooled pair-level median is wider in scope than a calculation that treats all 533 pairs as independent. Resampling athletes keeps each athlete's seasons and race-pair observations together. However, the interval still reflects only the observed sample and cannot account for unrecorded performances or selection into the database.
 
 The median within-season standard deviation of 5.226 seconds indicates that the recorded times in a typical athlete-season were spread by several seconds around that athlete-season's mean. The median coefficient of variation was 1.782%.
 
@@ -129,6 +146,15 @@ The recorded female and male categories have different sample sizes. These descr
 | 2026 | 66 | 66 | 207 | 6.0775 seconds | 2.1041% | 6.85 seconds |
 
 These season summaries are not directly comparable as complete annual samples. The 2026 records end on May 8, and the number of qualifying athlete-season groups varies substantially by year. The observed differences may reflect coverage and sample composition rather than real changes in performance variability between years.
+
+### Figures and reproducible outputs
+
+The workflow generates two figures from the prepared data:
+
+1. **Successive-race change distribution:** a histogram of absolute time differences across the 533 adjacent-race pairs in the primary cohort, with the pooled median marked.
+2. **Within-season variability by year:** boxplots of athlete-season sample standard deviations for 2024, 2025, and 2026. The 2026 group is explicitly marked as partial.
+
+The PNG and SVG versions, along with the generated CSV tables and JSON summary, are available as the `1500m-analysis-outputs` artifact from the [successful analysis workflow](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723295325). Open the run and download the artifact in its Artifacts section.
 
 ## 5. Limitations
 
