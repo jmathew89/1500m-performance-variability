@@ -12,6 +12,7 @@ from analyze_variability import (  # noqa: E402
     average_ranks,
     race_spacing_analysis,
     spearman_correlation,
+    percentile,
     bootstrap_confidence_intervals,
     group_athlete_seasons,
     read_processed_results,
@@ -24,7 +25,8 @@ def make_row(athlete, season, meet, day, seconds, gender="M"):
         "athlete_id": athlete,
         "season": season,
         "meet_id": meet,
-        "meet_date": date.fromisoformat(day),
+        "meet_start_date": date.fromisoformat(day),
+        "meet_end_date": date.fromisoformat(day),
         "time_seconds": seconds,
         "gender": gender,
         "meet_name": f"Meet {meet}",
@@ -107,6 +109,21 @@ class AthleteSeasonTests(unittest.TestCase):
         self.assertEqual(pairs[0]["days_between_races"], 14)
         self.assertEqual(pairs[1]["days_between_races"], 17)
 
+    def test_meet_end_date_is_validated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.csv"
+            path.write_text(
+                "athlete_id,season,meet_id,meet_start_date,meet_end_date,time_seconds\\n"
+                "A,2025,1,2025-03-02,2025-03-01,250.0\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                read_processed_results(path)
+
+    def test_percentile_uses_linear_interpolation(self):
+        self.assertAlmostEqual(percentile([1.0, 2.0, 3.0, 4.0], 0.25), 1.75)
+        self.assertEqual(percentile([1.0, 2.0, 3.0], 0.5), 2.0)
+
     def test_spearman_correlation_handles_order_and_ties(self):
         self.assertAlmostEqual(spearman_correlation([1, 2, 3], [10, 20, 30]), 1.0)
         self.assertAlmostEqual(spearman_correlation([1, 2, 2, 4], [4, 3, 3, 1]), -1.0)
@@ -124,20 +141,23 @@ class AthleteSeasonTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["pair_count"], 4)
         self.assertIn("bootstrap_95_percent_interval", first)
+        self.assertIn("median_meet_start_gap_days", first)
+        self.assertEqual(first["pairs_with_overlapping_meet_date_ranges"], 0)
 
     def test_reads_csv_and_validates_season(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.csv"
             path.write_text(
-                "athlete_id,season,meet_id,meet_date,time_seconds\n"
-                "A,2025,1,2025-03-01,250.0\n",
+                "athlete_id,season,meet_id,meet_start_date,meet_end_date,time_seconds\n"
+                "A,2025,1,2025-03-01,2025-03-02,250.0\n",
                 encoding="utf-8",
             )
             rows = read_processed_results(path)
             self.assertEqual(rows[0]["time_seconds"], 250.0)
+            self.assertEqual(rows[0]["meet_end_date"], date(2025, 3, 2))
             path.write_text(
-                "athlete_id,season,meet_id,meet_date,time_seconds\n"
-                "A,2024,1,2025-03-01,250.0\n",
+                "athlete_id,season,meet_id,meet_start_date,meet_end_date,time_seconds\n"
+                "A,2024,1,2025-03-01,2025-03-01,250.0\n",
                 encoding="utf-8",
             )
             with self.assertRaises(ValueError):
