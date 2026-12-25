@@ -106,8 +106,8 @@ class AthleteSeasonTests(unittest.TestCase):
 
     def test_days_between_successive_races(self):
         _, pairs = summarize_athlete_season("A", 2025, self.rows[:3])
-        self.assertEqual(pairs[0]["days_between_races"], 14)
-        self.assertEqual(pairs[1]["days_between_races"], 17)
+        self.assertEqual(pairs[0]["days_between_meet_starts"], 14)
+        self.assertEqual(pairs[1]["days_between_meet_starts"], 17)
 
     def test_meet_end_date_is_validated(self):
         with tempfile.TemporaryDirectory() as directory:
