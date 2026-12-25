@@ -170,7 +170,7 @@ The workflow generates three figures from the prepared data:
 1. **Successive-race change distribution:** a histogram of absolute time differences across the 533 adjacent-race pairs in the primary cohort, with the pooled median marked.
 2. **Within-season variability by year:** boxplots of athlete-season sample standard deviations for 2024, 2025, and 2026. The 2026 group is explicitly marked as partial.\n3. **Race spacing and absolute change:** a scatter plot of the number of days between successive recorded races against the absolute difference in their 1500m times.
 
-The PNG and SVG versions, along with the generated CSV tables and JSON summary, are available as the `1500m-analysis-outputs` artifact from the [successful analysis workflow](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723295325). Open the run and download the artifact in its Artifacts section.
+The PNG and SVG versions, along with the generated CSV tables and JSON summary, are available as the `1500m-analysis-outputs` artifact from the [successful analysis workflow](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723650130). Open the run and download the artifact in its Artifacts section.
 
 ## 5. Limitations
 
