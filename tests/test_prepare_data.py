@@ -22,7 +22,7 @@ class ParseTimeTests(unittest.TestCase):
 
     def test_git_blob_sha1_matches_git_object_hash(self):
         self.assertEqual(
-            git_blob_sha1(b"test\\n"),
+            git_blob_sha1(b"test\n"),
             "9daeafb9864cf43055ae93beb0afd6c7d144bfa4",
         )
 
