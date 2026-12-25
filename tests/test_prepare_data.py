@@ -23,7 +23,8 @@ class ParseTimeTests(unittest.TestCase):
         self.assertAlmostEqual(parse_time_seconds("59.80"), 59.8)
 
     def test_rejects_invalid_time(self):
-        for value in ("", "DNF", "4:xx", "0:00"):
+        for value in ("", "DNF", "4:xx", "0:00", "4:60", "1:60:00",
+                      "1:00:60", "4:-2", "1.5:20"):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     parse_time_seconds(value)
@@ -138,6 +139,14 @@ class PrepareDataTests(unittest.TestCase):
         first = next(row for row in records if row["meet_id"] == "M1")
         self.assertEqual(first["result_id"], "2")
         self.assertEqual(first["time_seconds"], 252.0)
+
+    def test_keeps_meet_date_range(self):
+        records, _ = build_clean_records(
+            self.results, self.athletes, self.meets
+        )
+        first = next(row for row in records if row["meet_id"] == "M1")
+        self.assertEqual(first["meet_start_date"], "2024-03-10")
+        self.assertEqual(first["meet_end_date"], "2024-03-10")
 
     def test_counts_athlete_seasons(self):
         records, _ = build_clean_records(
