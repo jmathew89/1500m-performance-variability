@@ -227,7 +227,7 @@ def build_clean_records(
     records = sorted(
         selected.values(),
         key=lambda row: (
-            str(row["meet_date"]),
+            str(row["meet_start_date"]),
             str(row["athlete_id"]),
             str(row["meet_id"]),
         ),
