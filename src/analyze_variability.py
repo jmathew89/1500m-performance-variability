@@ -821,6 +821,26 @@ def write_analysis_outputs(
             f"{stats['median_absolute_change_seconds']} | "
             f"{stats['median_absolute_change_percent']} |"
         )
+    gender_intervals = result["primary_gender_pair_bootstrap_95_percent_intervals"]
+    lines.extend([
+        "",
+        "## Gender-specific athlete-cluster bootstrap intervals",
+        "",
+        "| Gender category | Median absolute change 95% interval (seconds) | Median absolute change 95% interval (%) |",
+        "|---|---:|---:|",
+    ])
+    for gender, intervals in gender_intervals.items():
+        seconds = intervals["median_absolute_change_seconds"]
+        percent = intervals["median_absolute_change_percent"]
+        lines.append(
+            f"| {gender} | {seconds['lower_95_percent']} to "
+            f"{seconds['upper_95_percent']} | "
+            f"{percent['lower_95_percent']} to {percent['upper_95_percent']} |"
+        )
+    lines.extend([
+        "",
+        "Bootstrap resampling is clustered by athlete ID within each source gender category.",
+    ])
     lines.extend([
         "",
         "## Cohort sensitivity checks",
