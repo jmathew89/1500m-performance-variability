@@ -11,6 +11,7 @@ from analyze_variability import (  # noqa: E402
     analyze_records,
     average_ranks,
     race_spacing_analysis,
+    bootstrap_gender_pair_intervals,
     spearman_correlation,
     percentile,
     bootstrap_confidence_intervals,
@@ -136,6 +137,29 @@ class AthleteSeasonTests(unittest.TestCase):
         self.assertAlmostEqual(spearman_correlation([1, 2, 3], [10, 20, 30]), 1.0)
         self.assertAlmostEqual(spearman_correlation([1, 2, 2, 4], [4, 3, 3, 1]), -1.0)
         self.assertIsNone(spearman_correlation([1, 1, 1], [2, 3, 4]))
+
+    def test_gender_pair_bootstrap_is_reproducible(self):
+        rows = self.rows[:3] + [
+            make_row("D", 2025, "7", "2025-03-03", 270.0),
+            make_row("D", 2025, "8", "2025-03-13", 268.0),
+            make_row("D", 2025, "9", "2025-03-23", 267.0),
+            make_row("E", 2025, "10", "2025-03-04", 310.0, "F"),
+            make_row("E", 2025, "11", "2025-03-14", 308.0, "F"),
+            make_row("E", 2025, "12", "2025-03-24", 309.0, "F"),
+        ]
+        _, summaries, pairs = analyze_records(rows)
+        first = bootstrap_gender_pair_intervals(
+            summaries, pairs, repetitions=200, seed=37
+        )
+        second = bootstrap_gender_pair_intervals(
+            summaries, pairs, repetitions=200, seed=37
+        )
+        self.assertEqual(first, second)
+        self.assertEqual(set(first), {"F", "M"})
+        self.assertLessEqual(
+            first["F"]["median_absolute_change_seconds"]["lower_95_percent"],
+            first["F"]["median_absolute_change_seconds"]["upper_95_percent"],
+        )
 
     def test_race_spacing_analysis_is_reproducible(self):
         rows = self.rows[:3] + [
