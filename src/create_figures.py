@@ -92,12 +92,12 @@ def main() -> None:
     plt.close(fig)
 
     # Figure 3: race spacing against the absolute change in performance.
-    gaps = [float(row["days_between_races"]) for row in primary_pairs]
+    gaps = [float(row["days_between_meet_starts"]) for row in primary_pairs]
     abs_changes = [float(row["absolute_change_seconds"]) for row in primary_pairs]
     fig, ax = plt.subplots(figsize=(8.5, 5.2))
     ax.scatter(gaps, abs_changes, alpha=0.55, s=24, edgecolors="none")
-    ax.set_title("Race interval and absolute change in 1500m time")
-    ax.set_xlabel("Days between successive races")
+    ax.set_title("Meet-start gap and absolute change in 1500m time")
+    ax.set_xlabel("Days between meet start dates (proxy for race spacing)")
     ax.set_ylabel("Absolute time change (seconds)")
     ax.grid(alpha=0.2)
     fig.tight_layout()
