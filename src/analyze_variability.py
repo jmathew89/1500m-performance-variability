@@ -1,0 +1,362 @@
+"""Summarize within-season 1500m performance variability."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import statistics
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+INPUT_PATH = PROJECT_ROOT / "data" / "processed" / "1500m_outdoor_results_2023_2026.csv"
+OUTPUT_DIR = PROJECT_ROOT / "outputs"
+PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+
+PRIMARY_MIN_RACES = 3
+SENSITIVITY_THRESHOLDS = (2, 3, 4)
+
+
+def read_processed_results(path: Path = INPUT_PATH) -> list[dict[str, Any]]:
+    """Read prepared records and validate the fields needed for analysis."""
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Missing {path}. Run python src/prepare_data.py first."
+        )
+
+    records: list[dict[str, Any]] = []
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        for line_number, row in enumerate(csv.DictReader(handle), start=2):
+            try:
+                meet_date = date.fromisoformat(row["meet_date"])
+                time_seconds = float(row["time_seconds"])
+                season = int(row["season"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Invalid prepared record on CSV line {line_number}"
+                ) from exc
+            if not math.isfinite(time_seconds) or time_seconds <= 0:
+                raise ValueError(
+                    f"Invalid time_seconds on CSV line {line_number}"
+                )
+            if season != meet_date.year:
+                raise ValueError(
+                    f"Season does not match meet_date on CSV line {line_number}"
+                )
+            records.append({**row, "meet_date": meet_date,
+                            "time_seconds": time_seconds, "season": season})
+    return records
+
+
+def group_athlete_seasons(
+    records: list[dict[str, Any]],
+) -> dict[tuple[str, int], list[dict[str, Any]]]:
+    """Group records by anonymized athlete ID and calendar-year season."""
+    groups: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
+    seen_meets: set[tuple[str, int, str]] = set()
+    for row in records:
+        athlete_id = str(row["athlete_id"])
+        season = int(row["season"])
+        meet_id = str(row["meet_id"])
+        key = (athlete_id, season)
+        unique_key = (athlete_id, season, meet_id)
+        if unique_key in seen_meets:
+            raise ValueError(
+                f"Duplicate athlete-meet record found: {athlete_id}, {meet_id}"
+            )
+        seen_meets.add(unique_key)
+        groups[key].append(row)
+
+    for rows in groups.values():
+        rows.sort(key=lambda row: (row["meet_date"], str(row["meet_id"])))
+    return dict(groups)
+
+
+def summarize_athlete_season(
+    athlete_id: str,
+    season: int,
+    rows: list[dict[str, Any]],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Return one athlete-season summary and its successive-race comparisons."""
+    ordered = sorted(
+        rows, key=lambda row: (row["meet_date"], str(row["meet_id"]))
+    )
+    times = [float(row["time_seconds"]) for row in ordered]
+    mean_time = statistics.mean(times)
+    sd_time = statistics.stdev(times) if len(times) >= 2 else 0.0
+    cv_percent = sd_time / mean_time * 100 if mean_time else 0.0
+
+    pairs: list[dict[str, Any]] = []
+    for previous, current in zip(ordered, ordered[1:]):
+        previous_time = float(previous["time_seconds"])
+        current_time = float(current["time_seconds"])
+        change = current_time - previous_time
+        percent_change = change / previous_time * 100
+        pairs.append({
+            "athlete_id": athlete_id,
+            "season": season,
+            "previous_meet_date": previous["meet_date"].isoformat(),
+            "previous_meet_id": previous["meet_id"],
+            "previous_meet_name": previous.get("meet_name", ""),
+            "previous_time_seconds": round(previous_time, 2),
+            "current_meet_date": current["meet_date"].isoformat(),
+            "current_meet_id": current["meet_id"],
+            "current_meet_name": current.get("meet_name", ""),
+            "current_time_seconds": round(current_time, 2),
+            "change_seconds": round(change, 2),
+            "absolute_change_seconds": round(abs(change), 2),
+            "change_percent": round(percent_change, 4),
+            "absolute_change_percent": round(abs(percent_change), 4),
+        })
+
+    abs_changes = [float(pair["absolute_change_seconds"]) for pair in pairs]
+    abs_percent_changes = [
+        float(pair["absolute_change_percent"]) for pair in pairs
+    ]
+    summary = {
+        "athlete_id": athlete_id,
+        "season": season,
+        "gender": str(ordered[0].get("gender", "")),
+        "race_count": len(ordered),
+        "first_race_date": ordered[0]["meet_date"].isoformat(),
+        "last_race_date": ordered[-1]["meet_date"].isoformat(),
+        "mean_time_seconds": round(mean_time, 3),
+        "sample_sd_seconds": round(sd_time, 3),
+        "coefficient_of_variation_percent": round(cv_percent, 4),
+        "median_absolute_successive_change_seconds": (
+            round(statistics.median(abs_changes), 3) if abs_changes else ""
+        ),
+        "median_absolute_successive_change_percent": (
+            round(statistics.median(abs_percent_changes), 4)
+            if abs_percent_changes else ""
+        ),
+        "successive_pair_count": len(pairs),
+    }
+    return summary, pairs
+
+
+def median_or_none(values: list[float]) -> float | None:
+    return round(statistics.median(values), 4) if values else None
+
+
+def describe_cohort(
+    summaries: list[dict[str, Any]],
+    pairs: list[dict[str, Any]],
+    minimum_races: int,
+) -> dict[str, Any]:
+    """Summarize an athlete-season cohort, weighting each group equally."""
+    cohort = [row for row in summaries if row["race_count"] >= minimum_races]
+    cohort_keys = {(row["athlete_id"], row["season"]) for row in cohort}
+    cohort_pairs = [
+        pair for pair in pairs
+        if (pair["athlete_id"], pair["season"]) in cohort_keys
+    ]
+    genders: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    seasons: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in cohort:
+        genders[row["gender"] or "Unknown"].append(row)
+        seasons[str(row["season"])].append(row)
+
+    def group_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        return {
+            "athlete_season_groups": len(rows),
+            "distinct_athletes": len({row["athlete_id"] for row in rows}),
+            "performances": sum(int(row["race_count"]) for row in rows),
+            "successive_pairs": sum(int(row["successive_pair_count"]) for row in rows),
+            "median_races_per_athlete_season": median_or_none(
+                [float(row["race_count"]) for row in rows]
+            ),
+            "median_within_season_sd_seconds": median_or_none(
+                [float(row["sample_sd_seconds"]) for row in rows]
+            ),
+            "median_within_season_cv_percent": median_or_none(
+                [float(row["coefficient_of_variation_percent"]) for row in rows]
+            ),
+            "median_athlete_season_absolute_change_seconds": median_or_none(
+                [float(row["median_absolute_successive_change_seconds"])
+                 for row in rows]
+            ),
+            "median_athlete_season_absolute_change_percent": median_or_none(
+                [float(row["median_absolute_successive_change_percent"])
+                 for row in rows]
+            ),
+        }
+
+    result = group_summary(cohort)
+    result["minimum_races"] = minimum_races
+    result["pair_level_median_absolute_change_seconds"] = median_or_none(
+        [float(pair["absolute_change_seconds"]) for pair in cohort_pairs]
+    )
+    result["pair_level_median_absolute_change_percent"] = median_or_none(
+        [float(pair["absolute_change_percent"]) for pair in cohort_pairs]
+    )
+    result["pair_level_median_signed_change_seconds"] = median_or_none(
+        [float(pair["change_seconds"]) for pair in cohort_pairs]
+    )
+    result["by_gender"] = {
+        gender: group_summary(rows) for gender, rows in sorted(genders.items())
+    }
+    result["by_season"] = {
+        season: group_summary(rows) for season, rows in sorted(seasons.items())
+    }
+    return result
+
+
+def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute athlete-season summaries, pair comparisons, and cohort metrics."""
+    groups = group_athlete_seasons(records)
+    summaries: list[dict[str, Any]] = []
+    all_pairs: list[dict[str, Any]] = []
+    for (athlete_id, season), rows in sorted(groups.items()):
+        summary, pairs = summarize_athlete_season(athlete_id, season, rows)
+        summaries.append(summary)
+        all_pairs.extend(pairs)
+
+    cohorts = {
+        f"{threshold}_plus_races": describe_cohort(
+            summaries, all_pairs, threshold
+        )
+        for threshold in SENSITIVITY_THRESHOLDS
+    }
+    return {
+        "research_question": (
+            "How much do collegiate club runners' 1500m performances change "
+            "between successive competitions within an outdoor track season?"
+        ),
+        "primary_cohort": "3_plus_races",
+        "unit_of_analysis": "athlete-season",
+        "successive_change_definition": (
+            "Current race time minus previous race time, in chronological order. "
+            "Positive values mean the later time was slower."
+        ),
+        "relative_change_definition": (
+            "Successive time change divided by the previous race time, multiplied "
+            "by 100. Absolute relative changes are used for variability summaries."
+        ),
+        "athlete_season_groups_with_2_plus_races": sum(
+            row["race_count"] >= 2 for row in summaries
+        ),
+        "all_athlete_season_groups": len(summaries),
+        "cohorts": cohorts,
+    }, summaries, all_pairs
+
+
+def write_analysis_outputs(
+    result: dict[str, Any],
+    summaries: list[dict[str, Any]],
+    pairs: list[dict[str, Any]],
+) -> None:
+    """Write machine-readable analysis tables and a concise Markdown summary."""
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    summary_path = PROCESSED_DIR / "athlete_season_summaries.csv"
+    if summaries:
+        with summary_path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(summaries[0]))
+            writer.writeheader()
+            writer.writerows(summaries)
+
+    pair_path = PROCESSED_DIR / "successive_race_comparisons.csv"
+    pair_fields = list(pairs[0]) if pairs else [
+        "athlete_id", "season", "previous_meet_date", "previous_meet_id",
+        "previous_meet_name", "previous_time_seconds", "current_meet_date",
+        "current_meet_id", "current_meet_name", "current_time_seconds",
+        "change_seconds", "absolute_change_seconds", "change_percent",
+        "absolute_change_percent",
+    ]
+    with pair_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=pair_fields)
+        writer.writeheader()
+        writer.writerows(pairs)
+
+    json_path = OUTPUT_DIR / "analysis_summary.json"
+    json_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+
+    primary = result["cohorts"]["3_plus_races"]
+    lines = [
+        "# 1500m performance variability: analysis results",
+        "",
+        "## Primary cohort: athlete-seasons with at least three races",
+        "",
+        f"- Athlete-season groups: {primary['athlete_season_groups']:,}",
+        f"- Distinct athletes: {primary['distinct_athletes']:,}",
+        f"- Performances: {primary['performances']:,}",
+        f"- Successive-race comparisons: {primary['successive_pairs']:,}",
+        f"- Median within-season sample SD: "
+        f"{primary['median_within_season_sd_seconds']} seconds",
+        f"- Median within-season coefficient of variation: "
+        f"{primary['median_within_season_cv_percent']}%",
+        f"- Median athlete-season median absolute successive change: "
+        f"{primary['median_athlete_season_absolute_change_seconds']} seconds",
+        f"- Median absolute change across all successive pairs: "
+        f"{primary['pair_level_median_median_absolute_change_seconds'] if 'pair_level_median_median_absolute_change_seconds' in primary else primary['pair_level_median_absolute_change_seconds']} seconds",
+        f"- Median absolute successive percentage change across all pairs: "
+        f"{primary['pair_level_median_absolute_change_percent']}%",
+        "",
+        "## Cohort sensitivity checks",
+        "",
+        "| Minimum races | Athlete-season groups | Distinct athletes | Successive pairs | "
+        "Median absolute pair change (seconds) |",
+        "|---:|---:|---:|---:|---:|",
+    ]
+    for threshold in SENSITIVITY_THRESHOLDS:
+        cohort = result["cohorts"][f"{threshold}_plus_races"]
+        lines.append(
+            f"| {threshold}+ | {cohort['athlete_season_groups']} | "
+            f"{cohort['distinct_athletes']} | {cohort['successive_pairs']} | "
+            f"{cohort['pair_level_median_absolute_change_seconds']} |"
+        )
+    lines.extend([
+        "",
+        "## Interpretation cautions",
+        "",
+        "These are descriptive summaries of the recorded results in the NRCD extract. "
+        "They do not measure complete athlete seasons or isolate changes in fitness. "
+        "Race times can vary with training phase, tactics, competition, weather, "
+        "track conditions, and other factors. Some athletes appear in more than one "
+        "season, so athlete-season groups are not all independent.",
+        "",
+        "The primary cohort gives each athlete-season one observation in the "
+        "group-level median summaries. Pair-level medians instead summarize all "
+        "successive comparisons and therefore give more weight to athlete-seasons "
+        "with more races.",
+        "",
+    ])
+    (OUTPUT_DIR / "analysis_summary.md").write_text(
+        "\n".join(lines), encoding="utf-8"
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--input", type=Path, default=INPUT_PATH,
+        help="Path to the prepared 1500m results CSV.",
+    )
+    args = parser.parse_args()
+    records = read_processed_results(args.input)
+    result, summaries, pairs = analyze_records(records)
+    write_analysis_outputs(result, summaries, pairs)
+
+    primary = result["cohorts"]["3_plus_races"]
+    print("Analysis complete.")
+    print(
+        f"Primary cohort: {primary['athlete_season_groups']:,} "
+        f"athlete-seasons, {primary['successive_pairs']:,} successive pairs"
+    )
+    print(
+        "Median absolute change across pairs: "
+        f"{primary['pair_level_median_absolute_change_seconds']} seconds"
+    )
+    print("Wrote data/processed/athlete_season_summaries.csv")
+    print("Wrote data/processed/successive_race_comparisons.csv")
+    print("Wrote outputs/analysis_summary.json and outputs/analysis_summary.md")
+
+
+if __name__ == "__main__":
+    main()
