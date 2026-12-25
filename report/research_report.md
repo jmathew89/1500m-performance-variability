@@ -113,18 +113,18 @@ The primary cohort contains 233 athlete-season groups, representing 213 distinct
 | Median absolute change across all successive pairs | 4.98 seconds |
 | Median absolute percentage change across all successive pairs | 1.742% |
 
-The athlete-cluster bootstrap produced the following 95% percentile intervals:
+The athlete-cluster bootstrap produced the following 95% percentile intervals. Endpoints use linear interpolation between ordered bootstrap estimates:
 
 | Estimate | 95% bootstrap interval |
 |---|---:|
-| Median within-season standard deviation | 4.683 to 5.963 seconds |
+| Median within-season standard deviation | 4.683 to 5.9634 seconds |
 | Median within-season coefficient of variation | 1.6206% to 2.0822% |
 | Median athlete-season median absolute successive change | 5.285 to 6.84 seconds |
-| Median pooled pair absolute change | 4.51 to 5.75 seconds |
+| Median pooled pair absolute change | 4.5097 to 5.75 seconds |
 
 The interval for the pooled pair-level median is wider in scope than a calculation that treats all 533 pairs as independent. Resampling athletes keeps each athlete's seasons and race-pair observations together. However, the interval still reflects only the observed sample and cannot account for unrecorded performances or selection into the database.
 
-The median within-season standard deviation of 5.226 seconds indicates that the recorded times in a typical athlete-season were spread by several seconds around that athlete-season's mean. The median coefficient of variation was 1.782%.
+The overall median within-season standard deviation of 5.226 seconds and coefficient of variation of 1.782% are secondary summaries across source gender categories. The NRCD datasheet recommends stratifying by gender, so category-specific pair results are emphasized below.
 
 The pooled median absolute change was 4.98 seconds. Put another way, half of the adjacent comparisons in the primary cohort had an absolute time change no greater than approximately 4.98 seconds, and half had a change at least that large. This is a pair-level median, not the median of the athlete-season medians. The latter was 6.26 seconds.
 
@@ -132,11 +132,17 @@ The median fitted trend was negative, meaning that the typical fitted line showe
 
 ### Race spacing and absolute performance change
 
-The primary cohort contains 533 successive meet comparisons from 213 distinct athletes. The median meet-start gap is 13 days. The Spearman rank correlation between meet-start gap and absolute time change is **0.0803**, a very weak positive association.
+The primary cohort contains 533 successive recorded-meet comparisons from 213 distinct athletes. The median meet-start gap is 13 days. The Spearman rank correlation between meet-start gap and absolute time change is **0.0803**, a very weak positive association.
 
-The athlete-cluster bootstrap 95% interval is reported in the generated analysis output. It includes zero, so the data do not provide a clear indication of a monotonic association. Using meet end dates and meet-span midpoints yields similarly small correlations (approximately 0.0788 and 0.0772). The median bounds for the possible actual event-date gap are 12 to 14 days. No successive meet windows overlap.
+The athlete-cluster bootstrap 95% interval is **-0.0076 to 0.1658**. It includes zero, so the data do not provide a clear indication of a monotonic association. Using meet end dates and meet-span midpoints yields similarly small correlations (**0.0788** and **0.0772**). The median lower and upper bounds for the possible event-date gap are **12 and 14 days**, respectively. No successive meet date ranges overlap, but 397 of the 533 pairs have a multi-day meet at one or both endpoints.
 
 This should not be interpreted as evidence that time between races has no effect on performance. The source does not provide individual event dates and may omit competitions. The analysis is observational and cannot identify a causal effect.
+
+### Distribution of pair-level changes and outlier sensitivity
+
+The 533 absolute successive-recorded-meet changes are right-skewed. Their mean is 7.1667 seconds, compared with a median of 4.98 seconds. The interquartile range is 2.08 to 10.05 seconds. The 95th percentile is 21.222 seconds, and the maximum is 50.04 seconds. There are 135 pairs above 10 seconds, 63 above 15 seconds, 32 above 20 seconds, and 6 above 30 seconds.
+
+The primary analysis retains all pairs. As a sensitivity check, excluding the 32 pairs above 20 seconds changes the median absolute change from 4.98 to 4.66 seconds. The meet-start-gap Spearman correlation changes from 0.0803 to 0.0778. Winsorizing absolute changes at the 95th percentile leaves the correlation at 0.0803. These checks suggest that the very weak spacing association is not being driven by the largest observed changes. The 20-second cut point is only a sensitivity threshold; the large changes are not treated as errors.
 
 ### Sensitivity to the minimum number of races
 
@@ -156,6 +162,15 @@ The NRCD datasheet recommends gender-stratified analysis. Pair-level changes are
 |---|---:|---:|---:|---:|---:|
 | F | 66 | 62 | 152 | 7.395 seconds | 2.1968% |
 | M | 167 | 151 | 381 | 4.31 seconds | 1.5195% |
+
+The gender-specific athlete-cluster bootstrap 95% intervals for the pair-level medians are:
+
+| Gender category | Absolute change interval (seconds) | Absolute percentage change interval |
+|---|---:|---:|
+| F | 6.0836 to 9.74 | 1.8218% to 2.7605% |
+| M | 3.6896 to 4.86 | 1.307% to 1.7899% |
+
+These intervals account for repeat seasons and multiple pairs from the same athlete. They do not adjust for sample composition, race scheduling, or missing results.
 
 The corresponding athlete-season summaries are:
 
@@ -206,7 +221,7 @@ In the recorded NRCD sample, collegiate club runners' successive outdoor 1500m t
 
 A linear adjustment produced a median fitted trend of -3.615 seconds per 30 days and a median residual standard error of 4.118 seconds. The exploratory association between race spacing and absolute change was very weak (Spearman rho = 0.0803), with an athlete-cluster bootstrap interval from -0.0076 to 0.1658. The interval includes zero, so the data do not show a clear monotonic relationship. This reinforces the importance of distinguishing season-long progression from deviations around a trend, although the simple model is not sufficient to identify underlying fitness changes.
 
-The most defensible conclusion is limited to the available records: successive 1500m performances in this collegiate club dataset commonly differed by several seconds. Pair-level changes differ between the two source gender categories, so the category-specific results are more informative than the pooled median. The central pair-level result changes only modestly across the tested minimum-race thresholds. A broader claim about all collegiate runners, or about physiological consistency, would require more complete race histories and additional contextual data.
+The most defensible conclusion is limited to the available records: adjacent recorded outdoor 1500m performances in this collegiate club dataset commonly differed by several seconds. Pair-level changes differ between the two source gender categories, so the category-specific results are more informative than the pooled median. The central pair-level result changes only modestly across the tested minimum-race thresholds. A broader claim about all collegiate runners, or about physiological consistency, would require more complete race histories and additional contextual data.
 
 ## Data attribution
 
