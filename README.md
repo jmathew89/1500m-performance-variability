@@ -4,7 +4,7 @@ A reproducible descriptive study of how collegiate club runners' outdoor 1500m p
 
 ## Research report
 
-The complete research report, including methods, results, sensitivity checks, and limitations, is available in [`report/research_report.md`](report/research_report.md).
+The complete research report, including methods, results, athlete-cluster bootstrap intervals, sensitivity checks, figures, and limitations, is available in [`report/research_report.md`](report/research_report.md).
 
 ## Research question
 
@@ -32,6 +32,8 @@ Requires Python 3.10 or newer. Preparation, analysis, and tests use only the Pyt
 ```bash
 python src/prepare_data.py
 python src/analyze_variability.py
+python -m pip install -r requirements.txt
+python src/create_figures.py
 python -m unittest discover -s tests -v
 ```
 
@@ -43,6 +45,8 @@ On the first run, preparation downloads the source tables into `data/raw/nrcd_v2
 - `data/processed/successive_race_comparisons.csv`
 - `outputs/analysis_summary.json`
 - `outputs/analysis_summary.md`
+- `outputs/figures/successive_change_distribution.png` and `.svg`
+- `outputs/figures/within_season_sd_by_year.png` and `.svg`
 
 Use `python src/prepare_data.py --refresh` to download the pinned source files again. To rerun analysis without downloading data, run only `python src/analyze_variability.py`.
 
@@ -71,6 +75,7 @@ For each athlete-season, the analysis calculates:
 - Median absolute change between successive race times.
 - Median absolute percentage change between successive race times.
 - Linear trend across race dates and residual standard error around that trend, for eligible athlete-seasons.
+- 95% percentile bootstrap intervals using resampling of distinct athlete IDs, keeping all qualifying seasons for a selected athlete together.
 
 A successive change is calculated as the later time minus the earlier time. A positive change means the later performance was slower. Percentage change is relative to the earlier time.
 
@@ -109,6 +114,10 @@ Men's and women's results are summarized separately. Comparisons between groups 
 ├── README.md
 └── requirements.txt
 ```
+
+## Generated figures and analysis outputs
+
+The automated workflow generates the two figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [latest successful workflow run](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723295325). The artifact is temporary and expires after the retention period shown by GitHub Actions.
 
 ## Reproducibility
 
