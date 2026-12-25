@@ -451,6 +451,34 @@ def describe_cohort(
     result["by_gender"] = {
         gender: group_summary(rows) for gender, rows in sorted(genders.items())
     }
+    result["by_gender_pair_changes"] = {}
+    for gender, rows in sorted(genders.items()):
+        keys = {(str(row["athlete_id"]), int(row["season"])) for row in rows}
+        gender_pairs = [
+            pair for pair in cohort_pairs
+            if (str(pair["athlete_id"]), int(pair["season"])) in keys
+        ]
+        absolute_changes = [
+            float(pair["absolute_change_seconds"]) for pair in gender_pairs
+        ]
+        percentage_changes = [
+            float(pair["absolute_change_percent"]) for pair in gender_pairs
+        ]
+        result["by_gender_pair_changes"][gender] = {
+            "athlete_season_groups": len(rows),
+            "distinct_athletes": len({row["athlete_id"] for row in rows}),
+            "successive_pairs": len(gender_pairs),
+            "median_absolute_change_seconds": median_or_none(absolute_changes),
+            "median_absolute_change_percent": median_or_none(percentage_changes),
+            "first_quartile_absolute_change_seconds": (
+                round(percentile(absolute_changes, 0.25), 4)
+                if absolute_changes else None
+            ),
+            "third_quartile_absolute_change_seconds": (
+                round(percentile(absolute_changes, 0.75), 4)
+                if absolute_changes else None
+            ),
+        }
     result["by_season"] = {
         season: group_summary(rows) for season, rows in sorted(seasons.items())
     }
@@ -530,11 +558,9 @@ def bootstrap_confidence_intervals(
     for name, observations in samples.items():
         ordered = sorted(observations)
         if ordered:
-            low_index = round(0.025 * (len(ordered) - 1))
-            high_index = round(0.975 * (len(ordered) - 1))
             intervals[name] = {
-                "lower_95_percent": round(ordered[low_index], 4),
-                "upper_95_percent": round(ordered[high_index], 4),
+                "lower_95_percent": round(percentile(ordered, 0.025), 4),
+                "upper_95_percent": round(percentile(ordered, 0.975), 4),
             }
     return intervals
 
@@ -564,6 +590,12 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "primary_cohort": "3_plus_races",
         "unit_of_analysis": "athlete-season",
+        "season_definition": "Calendar year of meet_start_date.",
+        "date_definition": (
+            "The source provides meet start and end dates, not event-specific "
+            "race dates. Meet start dates are used for ordering and spacing; "
+            "the possible race-day gap is bounded by the two meet date ranges."
+        ),
         "successive_change_definition": (
             "Current race time minus previous race time, in chronological order. "
             "Positive values mean the later time was slower."
@@ -604,11 +636,13 @@ def write_analysis_outputs(
 
     pair_path = PROCESSED_DIR / "successive_race_comparisons.csv"
     pair_fields = list(pairs[0]) if pairs else [
-        "athlete_id", "season", "previous_meet_date", "previous_meet_id",
-        "previous_meet_name", "previous_time_seconds", "current_meet_date",
+        "athlete_id", "season", "gender", "previous_meet_start_date",
+        "previous_meet_end_date", "previous_meet_id", "previous_meet_name",
+        "previous_time_seconds", "current_meet_start_date", "current_meet_end_date",
         "current_meet_id", "current_meet_name", "current_time_seconds",
-        "days_between_races", "change_seconds", "absolute_change_seconds", "change_percent",
-        "absolute_change_percent",
+        "days_between_meet_starts", "minimum_possible_race_gap_days",
+        "maximum_possible_race_gap_days", "change_seconds", "absolute_change_seconds",
+        "change_percent", "absolute_change_percent",
     ]
     with pair_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=pair_fields)
@@ -669,14 +703,40 @@ def write_analysis_outputs(
         "",
         f"- Eligible successive-race pairs: {spacing['pair_count']:,}",
         f"- Distinct athletes: {spacing['distinct_athletes']:,}",
-        f"- Median interval between races: {spacing['median_gap_days']} days",
-        f"- Spearman rank correlation: {spacing['spearman_rho']}",
+        f"- Median meet-start gap: {spacing['median_meet_start_gap_days']} days",
+        f"- Spearman correlation using meet start dates: {spacing['spearman_rho_meet_start_gap']}",
         f"- Athlete-cluster bootstrap 95% interval: "
         f"{spacing['bootstrap_95_percent_interval']['lower_95_percent']} to "
         f"{spacing['bootstrap_95_percent_interval']['upper_95_percent']}",
+        f"- Correlation using meet end dates: {spacing['date_proxy_sensitivity']['meet_end_date_rho']}",
+        f"- Correlation using meet-span midpoints: {spacing['date_proxy_sensitivity']['meet_span_midpoint_rho']}",
+        f"- Median possible race-gap range: {spacing['median_minimum_possible_race_gap_days']} to {spacing['median_maximum_possible_race_gap_days']} days",
+        f"- Pairs with overlapping meet date ranges: {spacing['pairs_with_overlapping_meet_date_ranges']}",
+        f"- Pairs with a multi-day meet at either endpoint: {spacing['pairs_with_multiday_meet_endpoint']}",
         "",
-        "The association is exploratory and does not show that the time between races causes a performance change.",
+        "The source does not provide individual event dates, so meet-start spacing is a proxy. This exploratory association does not show that race spacing causes a performance change.",
+        "",
+        "## Outlier sensitivity",
+        "",
+        f"- Pairs with an absolute change over 20 seconds: {spacing['outlier_sensitivity']['pairs_over_20_seconds']}",
+        f"- Median absolute change before exclusion: {spacing['outlier_sensitivity']['median_absolute_change_seconds']} seconds",
+        f"- Median after excluding changes over 20 seconds: {spacing['outlier_sensitivity']['median_after_excluding_over_20_seconds']} seconds",
+        f"- Spearman correlation after excluding those pairs: {spacing['outlier_sensitivity']['spearman_rho_after_excluding_over_20_seconds']}",
     ])
+    lines.extend([
+        "",
+        "## Pair-level changes by gender",
+        "",
+        "| Gender category | Athlete-season groups | Distinct athletes | Pairs | Median absolute change (seconds) | Median absolute change (%) |",
+        "|---|---:|---:|---:|---:|---:|",
+    ])
+    for gender, stats in primary["by_gender_pair_changes"].items():
+        lines.append(
+            f"| {gender} | {stats['athlete_season_groups']} | "
+            f"{stats['distinct_athletes']} | {stats['successive_pairs']} | "
+            f"{stats['median_absolute_change_seconds']} | "
+            f"{stats['median_absolute_change_percent']} |"
+        )
     lines.extend([
         "",
         "## Cohort sensitivity checks",
