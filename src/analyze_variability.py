@@ -90,6 +90,24 @@ def summarize_athlete_season(
     sd_time = statistics.stdev(times) if len(times) >= 2 else 0.0
     cv_percent = sd_time / mean_time * 100 if mean_time else 0.0
 
+    # Linear fit against elapsed days separates steady progression from scatter.
+    trend_slope: float | str = ""
+    trend_residual_se: float | str = ""
+    if len(ordered) >= 3:
+        days = [(row["meet_date"] - ordered[0]["meet_date"]).days for row in ordered]
+        mean_days = statistics.mean(days)
+        denominator = sum((day - mean_days) ** 2 for day in days)
+        if denominator > 0:
+            slope = sum((day - mean_days) * (value - mean_time)
+                        for day, value in zip(days, times)) / denominator
+            intercept = mean_time - slope * mean_days
+            residuals = [value - (intercept + slope * day)
+                         for day, value in zip(days, times)]
+            trend_slope = round(slope * 30, 3)
+            trend_residual_se = round(
+                math.sqrt(sum(value ** 2 for value in residuals) / (len(times) - 2)), 3
+            )
+
     pairs: list[dict[str, Any]] = []
     for previous, current in zip(ordered, ordered[1:]):
         previous_time = float(previous["time_seconds"])
@@ -127,6 +145,8 @@ def summarize_athlete_season(
         "mean_time_seconds": round(mean_time, 3),
         "sample_sd_seconds": round(sd_time, 3),
         "coefficient_of_variation_percent": round(cv_percent, 4),
+        "linear_trend_seconds_per_30_days": trend_slope,
+        "trend_residual_standard_error_seconds": trend_residual_se,
         "median_absolute_successive_change_seconds": (
             round(statistics.median(abs_changes), 3) if abs_changes else ""
         ),
@@ -175,6 +195,14 @@ def describe_cohort(
             ),
             "median_within_season_cv_percent": median_or_none(
                 [float(row["coefficient_of_variation_percent"]) for row in rows]
+            ),
+            "median_linear_trend_seconds_per_30_days": median_or_none(
+                [float(row["linear_trend_seconds_per_30_days"]) for row in rows
+                 if row["linear_trend_seconds_per_30_days"] != ""]
+            ),
+            "median_trend_residual_standard_error_seconds": median_or_none(
+                [float(row["trend_residual_standard_error_seconds"]) for row in rows
+                 if row["trend_residual_standard_error_seconds"] != ""]
             ),
             "median_athlete_season_absolute_change_seconds": median_or_none(
                 [float(row["median_absolute_successive_change_seconds"])
@@ -291,6 +319,8 @@ def write_analysis_outputs(
         f"{primary['median_within_season_sd_seconds']} seconds",
         f"- Median within-season coefficient of variation: "
         f"{primary['median_within_season_cv_percent']}%",
+        f"- Median linear trend: {primary['median_linear_trend_seconds_per_30_days']} seconds per 30 days",
+        f"- Median trend residual standard error: {primary['median_trend_residual_standard_error_seconds']} seconds",
         f"- Median athlete-season median absolute successive change: "
         f"{primary['median_athlete_season_absolute_change_seconds']} seconds",
         f"- Median absolute change across all successive pairs: "
@@ -350,6 +380,8 @@ def write_analysis_outputs(
         "Race times can vary with training phase, tactics, competition, weather, "
         "track conditions, and other factors. Some athletes appear in more than one "
         "season, so athlete-season groups are not all independent.",
+        "",
+        "Trend residual standard error is calculated from an ordinary least-squares fit of time against elapsed calendar days, using residual sum of squares divided by n minus 2. It is available only for athlete-seasons with at least three races. The linear model is a simple descriptive adjustment, not a model of training or fitness.",
         "",
         "The primary cohort gives each athlete-season one observation in the "
         "group-level median summaries. Pair-level medians instead summarize all "
