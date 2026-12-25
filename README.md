@@ -4,7 +4,7 @@ A reproducible descriptive study of how collegiate club runners' outdoor 1500m p
 
 ## Research report
 
-The complete research report, including methods, results, athlete-cluster bootstrap intervals, sensitivity checks, figures, and limitations, is available in [`report/research_report.md`](report/research_report.md).
+The complete research report is in [`report/research_report.md`](report/research_report.md). The source and statistical review is in [`report/statistical_audit.md`](report/statistical_audit.md).
 
 ## Research question
 
@@ -21,13 +21,13 @@ The project uses the National Running Club Database (NRCD) Public Anonymized Dat
 - [Dataset datasheet](https://github.com/National-Running-Club-Database/national_running_club_database_public_dataset/blob/v2.1.0/DATASHEET.md)
 - [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/)
 
-The preparation script downloads three source tables from the fixed v2.1.0 release commit. It filters to outdoor track, 1500m, and meet dates from August 1, 2023 through July 31, 2026.
+The preparation script downloads three source tables from the fixed v2.1.0 release commit and verifies their exact Git blob hashes. It filters on meet start dates from August 1, 2023 through July 31, 2026, inclusive, for Outdoor Track 1500m results. Both the meet start and end dates are retained because the source does not provide an event-specific date for each result.
 
 If an athlete has more than one 1500m entry at the same meet, the script keeps the fastest entry. The research unit is one athlete's result at one meet, not each heat or event-type entry.
 
 ## Quick start
 
-Requires Python 3.10 or newer. Preparation, analysis, and tests use only the Python standard library.
+Requires Python 3.10 or newer. Data preparation, analysis, and tests use the Python standard library. Figure generation requires Matplotlib, installed from `requirements.txt`.
 
 ```bash
 python src/prepare_data.py
@@ -46,7 +46,8 @@ On the first run, preparation downloads the source tables into `data/raw/nrcd_v2
 - `outputs/analysis_summary.json`
 - `outputs/analysis_summary.md`
 - `outputs/figures/successive_change_distribution.png` and `.svg`
-- `outputs/figures/within_season_sd_by_year.png` and `.svg`\n- `outputs/figures/race_gap_vs_absolute_change.png` and `.svg`
+- `outputs/figures/within_season_sd_by_year.png` and `.svg`
+- `outputs/figures/race_gap_vs_absolute_change.png` and `.svg`
 
 Use `python src/prepare_data.py --refresh` to download the pinned source files again. To rerun analysis without downloading data, run only `python src/analyze_variability.py`.
 
@@ -81,7 +82,7 @@ A successive change is calculated as the later time minus the earlier time. A po
 
 The analysis reports two different summaries of successive changes. Athlete-season medians give each athlete-season equal weight. Pair-level medians pool all successive comparisons, so athlete-seasons with more recorded races contribute more pairs. Both are reported rather than conflated.
 
-Men's and women's results are summarized separately. Comparisons between groups are descriptive and must be interpreted cautiously because the available sample sizes differ. The report also discusses the trend-adjusted measure and its limitations. An exploratory Spearman rank correlation tests whether the number of days between successive races is associated with the absolute time change. Its confidence interval resamples distinct athletes as clusters; the result is not interpreted causally.
+The source recommends gender-stratified analysis. Pair-level changes and their confidence intervals are therefore reported separately for the source's F and M categories; combined summaries are secondary and reflect the sample's category proportions. An exploratory Spearman rank correlation examines the association between the meet-start-date gap and absolute time change. The source does not provide actual event dates, so this is a scheduling proxy, not an exact race interval.
 
 ## Scope and limitations
 
@@ -89,7 +90,9 @@ Men's and women's results are summarized separately. Comparisons between groups 
 - The available 1500m results in this extract are concentrated in February through May of each year. This is not a complete record of every race an athlete ran.
 - The database anonymizes athletes. Its athlete IDs support repeat-result matching within the dataset, but do not identify people outside it.
 - Changes in race times can reflect fitness, training phase, race tactics, competition, weather, track conditions, and other factors. This project does not separate those causes.
-- The 2026 observations end in early May in the audited data, so 2026 is a partial season.
+- The 2026 observations end on May 8 in the audited data, so 2026 is a partial season.
+- The source records meet start and end dates, not the exact day of each 1500m event. Meet-start dates are used to order results. The date ranges do not overlap between successive meets in the analyzed cohorts, but the exact gap between performances is unknown.
+- The NRCD datasheet recommends gender-stratified analysis. Combined pair-level summaries are secondary and should be interpreted in light of unequal category sample sizes.
 - Some athletes appear in multiple seasons. Athlete-season groups therefore are not all independent.
 - Race-to-race changes are descriptive. They should not be interpreted as direct measurements of fitness or as causal effects.
 
@@ -117,8 +120,8 @@ Men's and women's results are summarized separately. Comparisons between groups 
 
 ## Generated figures and analysis outputs
 
-The automated workflow generates the three figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [latest successful workflow run](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723650130). The artifact is temporary and expires after the retention period shown by GitHub Actions.
+The automated workflow generates the three figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [GitHub Actions workflow page](https://github.com/jmathew89/1500m-performance-variability/actions/workflows/tests.yml). Open the latest successful run. Artifacts are temporary and expire after the retention period shown by GitHub Actions.
 
 ## Reproducibility
 
-The source version and commit are pinned in `src/prepare_data.py`. Source files are retained locally after downloading, and all processed tables and analysis summaries are generated from those files. No external Python packages are required.
+The source version and commit are pinned in `src/prepare_data.py`. Source files are retained locally after downloading and verified against the pinned Git blob SHA-1 identifiers. Processed tables and analysis summaries are generated from those verified files. Figure generation uses Matplotlib.
