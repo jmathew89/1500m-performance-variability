@@ -565,6 +565,84 @@ def bootstrap_confidence_intervals(
     return intervals
 
 
+def bootstrap_gender_pair_intervals(
+    summaries: list[dict[str, Any]],
+    pairs: list[dict[str, Any]],
+    repetitions: int = 2000,
+    seed: int = 20261226,
+) -> dict[str, dict[str, dict[str, float]]]:
+    """Bootstrap gender-specific pair medians by distinct athlete ID."""
+    if repetitions < 100:
+        raise ValueError("Use at least 100 bootstrap repetitions.")
+
+    eligible = [
+        row for row in summaries
+        if row["race_count"] >= PRIMARY_MIN_RACES
+    ]
+    by_gender_athlete: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for row in eligible:
+        by_gender_athlete[str(row.get("gender") or "Unknown")][
+            str(row["athlete_id"])
+        ].append(row)
+
+    eligible_keys = {
+        (str(row["athlete_id"]), int(row["season"])) for row in eligible
+    }
+    pairs_by_gender_athlete: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for pair in pairs:
+        key = (str(pair["athlete_id"]), int(pair["season"]))
+        if key not in eligible_keys:
+            continue
+        pairs_by_gender_athlete[str(pair.get("gender") or "Unknown")][
+            str(pair["athlete_id"])
+        ].append(pair)
+
+    result: dict[str, dict[str, dict[str, float]]] = {}
+    for gender_index, gender in enumerate(sorted(by_gender_athlete)):
+        by_athlete = by_gender_athlete[gender]
+        athlete_ids = sorted(by_athlete)
+        if len(athlete_ids) < 2:
+            continue
+        rng = random.Random(seed + gender_index)
+        samples_seconds: list[float] = []
+        samples_percent: list[float] = []
+        for _ in range(repetitions):
+            sampled_ids = [rng.choice(athlete_ids) for _ in athlete_ids]
+            sampled_pairs = [
+                pair
+                for athlete_id in sampled_ids
+                for pair in pairs_by_gender_athlete[gender][athlete_id]
+            ]
+            if not sampled_pairs:
+                continue
+            samples_seconds.append(statistics.median(
+                float(pair["absolute_change_seconds"])
+                for pair in sampled_pairs
+            ))
+            samples_percent.append(statistics.median(
+                float(pair["absolute_change_percent"])
+                for pair in sampled_pairs
+            ))
+
+        if samples_seconds and samples_percent:
+            result[gender] = {
+                "median_absolute_change_seconds": {
+                    "lower_95_percent": round(percentile(samples_seconds, 0.025), 4),
+                    "upper_95_percent": round(percentile(samples_seconds, 0.975), 4),
+                },
+                "median_absolute_change_percent": {
+                    "lower_95_percent": round(percentile(samples_percent, 0.025), 4),
+                    "upper_95_percent": round(percentile(samples_percent, 0.975), 4),
+                },
+            }
+    return result
+
+
+
 def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Compute athlete-season summaries, pair comparisons, and cohort metrics."""
     groups = group_athlete_seasons(records)
@@ -582,6 +660,9 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         for threshold in SENSITIVITY_THRESHOLDS
     }
     bootstrap_intervals = bootstrap_confidence_intervals(summaries, all_pairs)
+    gender_bootstrap_intervals = bootstrap_gender_pair_intervals(
+        summaries, all_pairs
+    )
     spacing = race_spacing_analysis(all_pairs, summaries)
     return {
         "research_question": (
@@ -610,6 +691,9 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         "all_athlete_season_groups": len(summaries),
         "cohorts": cohorts,
         "primary_cohort_bootstrap_95_percent_intervals": bootstrap_intervals,
+        "primary_gender_pair_bootstrap_95_percent_intervals": (
+            gender_bootstrap_intervals
+        ),
         "race_spacing_analysis": spacing,
         "bootstrap_method": (
             "2,000 percentile bootstrap resamples of distinct athlete IDs; all "
