@@ -75,6 +75,14 @@ Two summaries are reported:
 
 These statistics answer slightly different questions and should not be treated as interchangeable.
 
+### Race spacing and absolute performance change
+
+As an exploratory follow-up, I calculated the calendar-day interval between each pair of successive recorded races and examined whether longer intervals were associated with larger absolute time changes. The analysis uses the same primary cohort of athlete-seasons with at least three recorded races. The outcome is the absolute difference, in seconds, between the two adjacent performances. The interval is the number of calendar days between their meet dates.
+
+I used Spearman's rank correlation rather than ordinary Pearson correlation because the relationship need not be linear and the change values may be affected by outliers. To account for repeated observations from the same runner, I calculated a percentile confidence interval using 2,000 bootstrap resamples of distinct athlete IDs. All eligible pairs from a selected athlete were retained together in each resample. This interval describes resampling uncertainty within the observed dataset, not uncertainty caused by missing races or non-random database coverage.
+
+This is an association analysis, not a test of a recovery-time intervention. Race spacing may be related to meet scheduling, training plans, competition level, season timing, or other factors. A correlation cannot establish that a longer interval caused a smaller or larger performance change.
+
 ### Adjustment for a linear time trend
 
 For athlete-seasons with at least three races and more than one distinct race date, I fitted an ordinary least-squares line relating time in seconds to elapsed calendar days. The slope is reported as seconds per 30 days. I then calculated the residual standard error as the square root of the residual sum of squares divided by (n - 2). This measures the typical size of the deviations around the fitted linear trend, using the conventional residual degrees of freedom for a line with an intercept and slope. It is a descriptive adjustment, not a physiological model. With only three races, it is based on one residual degree of freedom and can be unstable. It is therefore a supplementary result rather than the primary measure.
@@ -164,7 +172,7 @@ The PNG and SVG versions, along with the generated CSV tables and JSON summary, 
 4. **Unequal observation counts.** Athlete-seasons have different numbers of recorded races. Pair-level summaries give more weight to athlete-seasons with more races, while athlete-season-level summaries give each group equal weight.
 5. **No causal interpretation.** Race times are influenced by training, tactics, competition, weather, track conditions, and other circumstances. This analysis cannot isolate fitness or explain the cause of a change.
 6. **Simple trend model.** A straight line may not describe an athlete's actual progression. Training and racing patterns can be nonlinear, and the residual standard error is especially uncertain for athlete-seasons with only three races.
-7. **Same-day meets.** If an athlete has results at separate meets on the same date, the chronological ordering uses meet ID to break the date tie. The order of those same-day results may not represent the actual sequence.
+7. **Race spacing is observational.** The interval between recorded meets does not necessarily equal time since an athlete last raced, because the dataset may omit competitions. Any association with the next time change may reflect scheduling, training, competition, or other factors rather than the interval itself.\n8. **Same-day meets.** If an athlete has results at separate meets on the same date, the chronological ordering uses meet ID to break the date tie. The order of those same-day results may not represent the actual sequence.
 
 ## 6. Conclusion
 
