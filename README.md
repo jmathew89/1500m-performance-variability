@@ -48,6 +48,7 @@ On the first run, preparation downloads the source tables into `data/raw/nrcd_v2
 - `outputs/figures/successive_change_distribution.png` and `.svg`
 - `outputs/figures/within_season_sd_by_year.png` and `.svg`
 - `outputs/figures/race_gap_vs_absolute_change.png` and `.svg`
+- `outputs/figures/gender_pair_change_distribution.png` and `.svg`
 
 Use `python src/prepare_data.py --refresh` to download the pinned source files again. To rerun analysis without downloading data, run only `python src/analyze_variability.py`.
 
