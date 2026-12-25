@@ -6,7 +6,13 @@ This audit reviews the data extraction, sample construction, descriptive statist
 
 ## Source and reproducibility
 
-The analysis uses NRCD Public Anonymized Dataset v2.1.0, pinned to source commit `d275327dba49d9f0afd5a614515b74ae949bbcd6`. The source files used are `result.csv`, `athlete.csv`, and `meet.csv`. The preparation script checks each downloaded or cached file against its exact Git blob SHA-1 identifier before processing it. This detects a mismatched or damaged local input and prevents an unpinned source update from silently changing the analysis.
+The analysis uses NRCD Public Anonymized Dataset v2.1.0, pinned to source commit `d275327dba49d9f0afd5a614515b74ae949bbcd6`. The source files used are `result.csv`, `athlete.csv`, and `meet.csv`.
+
+| Source file | Git blob SHA-1 |
+|---|---|
+| `result.csv` | `41f5facbc8d11e91c9023497713d3a5d98115710` |
+| `athlete.csv` | `4ee8d27d58e470b8430ccc28742426ba8393773a` |
+| `meet.csv` | `e27035d34633c3a3624464243dc225a523cb5160` | The preparation script checks each downloaded or cached file against its exact Git blob SHA-1 identifier before processing it. This detects a mismatched or damaged local input and prevents an unpinned source update from silently changing the analysis.
 
 The source datasheet identifies `running_event_id = 11` as the 1500m event and `sport_id = 3` as Outdoor Track. It also states that the public dataset contains approved NRCD results, is NIRCA-centric rather than a census of collegiate running, and recommends gender-stratified analysis.
 
@@ -41,6 +47,8 @@ For the primary cohort, none of the 533 successive meet date ranges overlap. Thu
 | Median gap between meet start dates | 13 days |
 | Median lower bound for the actual event-date gap | 12 days |
 | Median upper bound for the actual event-date gap | 14 days |
+| Minimum lower bound across all primary pairs | 4 days |
+| Maximum upper bound across all primary pairs | 57 days |
 | Primary pairs with a multi-day meet at either endpoint | 397 of 533 |
 | Successive pairs with overlapping or touching meet-date boundaries | 0 |
 
@@ -74,9 +82,13 @@ Percentile endpoints use linear interpolation between ordered bootstrap estimate
 
 The primary cohort's absolute pair changes are right-skewed. The median is approximately 4.98 seconds, while the mean is approximately 7.17 seconds. The interquartile range is approximately 2.08 to 10.05 seconds. The 95th percentile is approximately 21.22 seconds, and the largest observed change is 50.04 seconds.
 
-Thirty-two of 533 pairs have an absolute change greater than 20 seconds. Removing those pairs as a sensitivity check changes the median absolute difference from 4.98 to approximately 4.66 seconds. The meet-start-gap Spearman correlation changes from 0.0803 to approximately 0.0778. Winsorizing absolute changes at the 95th percentile leaves the correlation approximately 0.0803. These checks indicate that the weak spacing association is not being created by the largest changes. The large changes are retained in the primary analysis because the source provides no evidence that they are data errors.
+Thirty-two of 533 pairs have an absolute change greater than 20 seconds. Removing those pairs as a sensitivity check changes the median absolute difference from 4.98 to 4.66 seconds. The meet-start-gap Spearman correlation changes from 0.0803 to 0.0778. Winsorizing absolute changes at the 95th percentile leaves the correlation at 0.0803. The mean pair absolute change is 7.1667 seconds; the interquartile range is 2.08 to 10.05 seconds, the 95th percentile is 21.222 seconds, and the maximum is 50.04 seconds. These checks indicate that the weak spacing association is not being created by the largest changes. The large changes are retained in the primary analysis because the source provides no evidence that they are data errors.
 
-The pair-level medians also differ by source gender category. The F category contains 152 primary-cohort pairs from 62 athletes, with a median absolute change of approximately 7.395 seconds. The M category contains 381 pairs from 151 athletes, with a median absolute change of approximately 4.31 seconds. The pooled median of 4.98 seconds is secondary because the category sample sizes differ and the NRCD datasheet recommends gender-stratified analysis. These are descriptive differences and do not establish inherent differences in consistency.
+The pair-level medians also differ by source gender category. The F category contains 152 primary-cohort pairs from 62 athletes, with a median absolute change of 7.395 seconds and a median absolute percentage change of 2.1968%. Its athlete-cluster 95% intervals are 6.0836 to 9.74 seconds and 1.8218% to 2.7605%, respectively. The M category contains 381 pairs from 151 athletes, with a median absolute change of 4.31 seconds and a median absolute percentage change of 1.5195%. Its intervals are 3.6896 to 4.86 seconds and 1.307% to 1.7899%. The pooled median of 4.98 seconds is secondary because the category sample sizes differ and the NRCD datasheet recommends gender-stratified analysis. These are descriptive differences and do not establish inherent differences in consistency.
+
+## Verification status
+
+The updated GitHub Actions pipeline completed successfully with all **23 unit tests passing**. The workflow also downloaded and verified the pinned source-file hashes, regenerated the prepared data, analysis tables, JSON and Markdown summaries, and all three figures.
 
 ## Corrections made during the audit
 
