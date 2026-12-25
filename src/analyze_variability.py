@@ -225,12 +225,10 @@ def race_spacing_analysis(
     repetitions: int = 2000,
     seed: int = 20261225,
 ) -> dict[str, Any]:
-    """Explore race-gap association with absolute adjacent-race change.
+    """Explore association using meet-start gaps and check meet-date ranges."""
+    if repetitions < 100:
+        raise ValueError("Use at least 100 bootstrap repetitions.")
 
-    The primary analysis uses athlete-seasons with at least three races.
-    Bootstrap resampling is clustered by athlete ID to retain repeated
-    athlete-seasons and within-athlete pair dependence.
-    """
     eligible_keys = {
         (str(row["athlete_id"]), int(row["season"]))
         for row in summaries if row["race_count"] >= PRIMARY_MIN_RACES
@@ -240,14 +238,38 @@ def race_spacing_analysis(
         if (str(pair["athlete_id"]), int(pair["season"])) in eligible_keys
     ]
     if len(primary_pairs) < 2:
-        return {"pair_count": len(primary_pairs), "spearman_rho": None,
-                "bootstrap_95_percent_interval": None}
+        return {
+            "pair_count": len(primary_pairs),
+            "spearman_rho_meet_start_gap": None,
+            "bootstrap_95_percent_interval": None,
+        }
 
     gaps = [float(pair["days_between_meet_starts"]) for pair in primary_pairs]
     absolute_changes = [
         float(pair["absolute_change_seconds"]) for pair in primary_pairs
     ]
     rho = spearman_correlation(gaps, absolute_changes)
+
+    end_gaps = [
+        (date.fromisoformat(pair["current_meet_end_date"])
+         - date.fromisoformat(pair["previous_meet_end_date"])).days
+        for pair in primary_pairs
+    ]
+    midpoint_gaps = [
+        (
+            (date.fromisoformat(pair["current_meet_start_date"]).toordinal()
+             + date.fromisoformat(pair["current_meet_end_date"]).toordinal()) / 2
+            - (date.fromisoformat(pair["previous_meet_start_date"]).toordinal()
+               + date.fromisoformat(pair["previous_meet_end_date"]).toordinal()) / 2
+        )
+        for pair in primary_pairs
+    ]
+    minimum_gaps = [
+        float(pair["minimum_possible_race_gap_days"]) for pair in primary_pairs
+    ]
+    maximum_gaps = [
+        float(pair["maximum_possible_race_gap_days"]) for pair in primary_pairs
+    ]
 
     by_athlete: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for pair in primary_pairs:
@@ -269,29 +291,82 @@ def race_spacing_analysis(
 
     interval = None
     if bootstrap_estimates:
-        ordered = sorted(bootstrap_estimates)
-        low = round(0.025 * (len(ordered) - 1))
-        high = round(0.975 * (len(ordered) - 1))
         interval = {
-            "lower_95_percent": round(ordered[low], 4),
-            "upper_95_percent": round(ordered[high], 4),
-            "valid_resamples": len(ordered),
+            "lower_95_percent": round(percentile(bootstrap_estimates, 0.025), 4),
+            "upper_95_percent": round(percentile(bootstrap_estimates, 0.975), 4),
+            "valid_resamples": len(bootstrap_estimates),
         }
+
+    over_20_pairs = [
+        pair for pair in primary_pairs
+        if float(pair["absolute_change_seconds"]) > 20
+    ]
+    filtered_pairs = [
+        pair for pair in primary_pairs
+        if float(pair["absolute_change_seconds"]) <= 20
+    ]
+    filtered_rho = spearman_correlation(
+        [float(pair["days_between_meet_starts"]) for pair in filtered_pairs],
+        [float(pair["absolute_change_seconds"]) for pair in filtered_pairs],
+    )
+    multi_day_endpoints = sum(
+        pair["previous_meet_start_date"] != pair["previous_meet_end_date"]
+        or pair["current_meet_start_date"] != pair["current_meet_end_date"]
+        for pair in primary_pairs
+    )
 
     return {
         "cohort": "athlete-seasons with at least three recorded races",
         "pair_count": len(primary_pairs),
         "distinct_athletes": len(athlete_ids),
-        "median_gap_days": round(statistics.median(gaps), 3),
-        "minimum_gap_days": min(gaps),
-        "maximum_gap_days": max(gaps),
-        "spearman_rho": round(rho, 4) if rho is not None else None,
+        "median_meet_start_gap_days": round(statistics.median(gaps), 3),
+        "minimum_meet_start_gap_days": min(gaps),
+        "maximum_meet_start_gap_days": max(gaps),
+        "median_minimum_possible_race_gap_days": round(
+            statistics.median(minimum_gaps), 3
+        ),
+        "median_maximum_possible_race_gap_days": round(
+            statistics.median(maximum_gaps), 3
+        ),
+        "minimum_possible_race_gap_days": min(minimum_gaps),
+        "maximum_possible_race_gap_days": max(maximum_gaps),
+        "pairs_with_overlapping_meet_date_ranges": sum(
+            gap <= 0 for gap in minimum_gaps
+        ),
+        "pairs_with_multiday_meet_endpoint": multi_day_endpoints,
+        "spearman_rho_meet_start_gap": (
+            round(rho, 4) if rho is not None else None
+        ),
+        "date_proxy_sensitivity": {
+            "meet_end_date_rho": round(
+                spearman_correlation(end_gaps, absolute_changes), 4
+            ),
+            "meet_span_midpoint_rho": round(
+                spearman_correlation(midpoint_gaps, absolute_changes), 4
+            ),
+        },
+        "outlier_sensitivity": {
+            "pairs_over_20_seconds": len(over_20_pairs),
+            "median_absolute_change_seconds": round(
+                statistics.median(absolute_changes), 4
+            ),
+            "median_after_excluding_over_20_seconds": round(
+                statistics.median([
+                    float(pair["absolute_change_seconds"])
+                    for pair in filtered_pairs
+                ]), 4
+            ),
+            "spearman_rho_after_excluding_over_20_seconds": (
+                round(filtered_rho, 4) if filtered_rho is not None else None
+            ),
+        },
         "bootstrap_95_percent_interval": interval,
         "bootstrap_method": (
             f"{repetitions:,} percentile resamples of distinct athlete IDs; "
             "all eligible pairs for each sampled athlete are retained together."
         ),
     }
+
 
 def percentile(values: list[float], probability: float) -> float:
     """Calculate a linearly interpolated percentile (Hyndman-Fan type 7)."""
