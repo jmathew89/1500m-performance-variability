@@ -1,0 +1,2 @@
+# Data preparation and tests use only the Python standard library.
+# Plotting dependencies will be added only if the final analysis needs them.
