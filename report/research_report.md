@@ -126,6 +126,14 @@ The pooled median absolute change was 4.98 seconds. Put another way, half of the
 
 The median fitted trend was negative, meaning that the typical fitted line showed faster times later in the season. The median slope was -3.615 seconds per 30 days. The median residual standard error around those fitted lines was 4.118 seconds. The trend result suggests that progression can contribute to the spread measured by an ordinary standard deviation, but the residual measure remains a simple and potentially unstable adjustment.
 
+### Race spacing and absolute performance change
+
+The primary cohort contains 533 successive-race pairs from 213 distinct athletes. The median interval between recorded races was 13 days. The Spearman rank correlation between the interval in days and the absolute time change was **0.0803**, indicating a very weak positive association in this sample.
+
+The athlete-cluster bootstrap 95% interval was **-0.0076 to 0.1658**. Because the interval includes zero, the data do not provide a clear indication of a monotonic association between the time between recorded races and the size of the next time change. The point estimate is small, and the interval is compatible with little or no association.
+
+This should not be interpreted as evidence that race spacing has no effect on performance. The interval measures resampling uncertainty among the athletes represented in this dataset, and the database may omit races. The observed interval between two recorded meets may therefore differ from the athlete's actual time since their previous competition. Training plans, race schedules, competition conditions, and season timing may also affect both variables. The analysis is observational and cannot identify a causal effect.
+
 ### Sensitivity to the minimum number of races
 
 | Minimum races | Athlete-season groups | Distinct athletes | Successive pairs | Median absolute pair change |
@@ -157,10 +165,10 @@ These season summaries are not directly comparable as complete annual samples. T
 
 ### Figures and reproducible outputs
 
-The workflow generates two figures from the prepared data:
+The workflow generates three figures from the prepared data:
 
 1. **Successive-race change distribution:** a histogram of absolute time differences across the 533 adjacent-race pairs in the primary cohort, with the pooled median marked.
-2. **Within-season variability by year:** boxplots of athlete-season sample standard deviations for 2024, 2025, and 2026. The 2026 group is explicitly marked as partial.
+2. **Within-season variability by year:** boxplots of athlete-season sample standard deviations for 2024, 2025, and 2026. The 2026 group is explicitly marked as partial.\n3. **Race spacing and absolute change:** a scatter plot of the number of days between successive recorded races against the absolute difference in their 1500m times.
 
 The PNG and SVG versions, along with the generated CSV tables and JSON summary, are available as the `1500m-analysis-outputs` artifact from the [successful analysis workflow](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723295325). Open the run and download the artifact in its Artifacts section.
 
@@ -178,7 +186,7 @@ The PNG and SVG versions, along with the generated CSV tables and JSON summary, 
 
 In the recorded NRCD sample, collegiate club runners' successive outdoor 1500m times commonly differed by several seconds. For athlete-seasons with at least three recorded races, the median absolute difference across adjacent performances was 4.98 seconds. At the athlete-season level, the median within-season standard deviation was 5.226 seconds, corresponding to a median coefficient of variation of 1.782%.
 
-A linear adjustment produced a median fitted trend of -3.615 seconds per 30 days and a median residual standard error of 4.118 seconds. This reinforces the importance of distinguishing season-long progression from deviations around a trend, although the simple model is not sufficient to identify underlying fitness changes.
+A linear adjustment produced a median fitted trend of -3.615 seconds per 30 days and a median residual standard error of 4.118 seconds. The exploratory association between race spacing and absolute change was very weak (Spearman rho = 0.0803), with an athlete-cluster bootstrap interval from -0.0076 to 0.1658. The interval includes zero, so the data do not show a clear monotonic relationship. This reinforces the importance of distinguishing season-long progression from deviations around a trend, although the simple model is not sufficient to identify underlying fitness changes.
 
 The most defensible conclusion is limited to the available records: successive 1500m performances in this collegiate club dataset often varied by a few seconds, and the typical size of that variation was broadly similar across the tested minimum-race thresholds. A broader claim about all collegiate runners, or about physiological consistency, would require more complete race histories and additional contextual data.
 
