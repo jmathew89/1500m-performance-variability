@@ -10,6 +10,8 @@ import argparse
 import csv
 import json
 import math
+import time
+import urllib.error
 import urllib.request
 from collections import Counter
 from datetime import date
@@ -50,7 +52,8 @@ OUTPUT_COLUMNS = [
     "athlete_id",
     "gender",
     "meet_id",
-    "meet_date",
+    "meet_start_date",
+    "meet_end_date",
     "season",
     "meet_name",
     "meet_city",
@@ -72,11 +75,19 @@ def parse_time_seconds(value: str) -> float:
     except ValueError as exc:
         raise ValueError(f"Invalid result time: {value!r}") from exc
 
+    if any(not math.isfinite(number) or number < 0 for number in numbers):
+        raise ValueError(f"Invalid result time: {value!r}")
+
     if len(numbers) == 2:
         minutes, seconds = numbers
+        if not minutes.is_integer() or seconds >= 60:
+            raise ValueError(f"Invalid result time: {value!r}")
         total = minutes * 60 + seconds
     elif len(numbers) == 3:
         hours, minutes, seconds = numbers
+        if (not hours.is_integer() or not minutes.is_integer()
+                or minutes >= 60 or seconds >= 60):
+            raise ValueError(f"Invalid result time: {value!r}")
         total = hours * 3600 + minutes * 60 + seconds
     elif len(numbers) == 1:
         total = numbers[0]
@@ -89,7 +100,7 @@ def parse_time_seconds(value: str) -> float:
 
 
 def download_source_files(refresh: bool = False) -> None:
-    """Download the exact source files if they are not already present."""
+    """Download the exact source files, retrying transient network failures."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for filename in SOURCE_FILES:
         destination = RAW_DIR / filename
@@ -101,19 +112,31 @@ def download_source_files(refresh: bool = False) -> None:
             url,
             headers={"User-Agent": "1500m-performance-variability/1.0"},
         )
-        try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                data = response.read()
-        except Exception as exc:
+        last_error: Exception | None = None
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    data = response.read()
+                if not data:
+                    raise RuntimeError(f"Downloaded source file is empty: {filename}")
+                destination.write_bytes(data)
+                print(f"Downloaded {filename} ({len(data):,} bytes)")
+                break
+            except urllib.error.HTTPError as exc:
+                last_error = exc
+                if exc.code != 429 and exc.code < 500:
+                    raise RuntimeError(
+                        f"Could not download {filename} from {url}"
+                    ) from exc
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                last_error = exc
+
+            if attempt < 3:
+                time.sleep(2 ** attempt)
+        else:
             raise RuntimeError(
-                f"Could not download {filename} from {url}"
-            ) from exc
-
-        if not data:
-            raise RuntimeError(f"Downloaded source file is empty: {filename}")
-        destination.write_bytes(data)
-        print(f"Downloaded {filename} ({len(data):,} bytes)")
-
+                f"Could not download {filename} from {url} after four attempts"
+            ) from last_error
 
 def read_csv(path: Path) -> list[dict[str, str]]:
     """Read a UTF-8 CSV file into dictionaries."""
@@ -150,7 +173,13 @@ def build_clean_records(
 
         try:
             meet_date = date.fromisoformat(meet.get("start_date", ""))
+            meet_end_date = date.fromisoformat(
+                meet.get("end_date") or meet_date.isoformat()
+            )
         except ValueError:
+            skipped_missing_join += 1
+            continue
+        if meet_end_date < meet_date:
             skipped_missing_join += 1
             continue
 
@@ -175,7 +204,8 @@ def build_clean_records(
             "athlete_id": athlete_id,
             "gender": athlete.get("gender", ""),
             "meet_id": meet.get("meet_id", ""),
-            "meet_date": meet_date.isoformat(),
+            "meet_start_date": meet_date.isoformat(),
+            "meet_end_date": meet_end_date.isoformat(),
             "season": meet_date.year,
             "meet_name": meet.get("meet_name", ""),
             "meet_city": meet.get("meet_city", ""),
@@ -272,6 +302,11 @@ def write_outputs(
             "event": "1500m",
             "start_date_inclusive": START_DATE.isoformat(),
             "end_date_inclusive": END_DATE.isoformat(),
+            "season_definition": "Calendar year of meet_start_date.",
+            "date_note": (
+                "The source provides meet start_date and end_date, not the "
+                "individual event date. Both meet dates are retained."
+            ),
             "duplicate_rule": (
                 "Keep the fastest 1500m result for each athlete at each meet."
             ),
