@@ -80,9 +80,9 @@ For each athlete-season, the analysis calculates:
 
 A successive change is calculated as the later time minus the earlier time. A positive change means the later performance was slower. Percentage change is relative to the earlier time.
 
-The analysis reports two different summaries of successive changes. Athlete-season medians give each athlete-season equal weight. Pair-level medians pool all successive comparisons, so athlete-seasons with more recorded races contribute more pairs. Both are reported rather than conflated.
+The analysis reports two different summaries of successive changes. Athlete-season medians give each athlete-season equal weight. Pair-level medians pool all successive comparisons, so athlete-seasons with more recorded races contribute more pairs. Both are reported rather than conflated. Gender-specific pair-level medians use athlete-cluster bootstrap intervals within each source gender category.
 
-The source recommends gender-stratified analysis. Pair-level changes and their confidence intervals are therefore reported separately for the source's F and M categories; combined summaries are secondary and reflect the sample's category proportions. An exploratory Spearman rank correlation examines the association between the meet-start-date gap and absolute time change. The source does not provide actual event dates, so this is a scheduling proxy, not an exact race interval.
+The source recommends gender-stratified analysis. Pair-level changes and athlete-cluster confidence intervals are therefore reported separately for the source's F and M categories; combined summaries are secondary and reflect the sample's category proportions. An exploratory Spearman rank correlation examines the association between the meet-start-date gap and absolute time change. The source does not provide actual event dates, so this is a scheduling proxy, not an exact race interval.
 
 ## Scope and limitations
 
