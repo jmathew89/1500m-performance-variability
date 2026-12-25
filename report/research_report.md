@@ -2,9 +2,9 @@
 
 ## Abstract
 
-This study describes how recorded outdoor 1500m performances change between successive competitions for collegiate club runners. Using version 2.1.0 of the National Running Club Database (NRCD), I filtered the result tables to outdoor-track 1500m races dated August 1, 2023 through July 31, 2026. I retained the fastest result for each athlete at each meet and grouped performances by athlete and calendar-year season. The primary analysis includes 233 athlete-season groups with at least three recorded races, representing 213 distinct athletes, 766 performances, and 533 successive-race comparisons.
+This study describes how recorded outdoor 1500m performances change between successive competitions for collegiate club runners. Using version 2.1.0 of the National Running Club Database (NRCD), I filtered the result tables to outdoor-track 1500m results at meets whose start dates fall from August 1, 2023 through July 31, 2026. I retained the fastest result for each athlete at each meet and grouped performances by athlete and calendar-year season. The primary analysis includes 233 athlete-season groups with at least three recorded races, representing 213 distinct athletes, 766 performances, and 533 successive-race comparisons.
 
-Across the primary cohort, the median athlete-season sample standard deviation was 5.226 seconds, and the median coefficient of variation was 1.782%. The median absolute change across all successive-race pairs was 4.98 seconds. A linear time trend was also fitted within each eligible athlete-season to separate steady progression from scatter around that trend. The median fitted trend was -3.615 seconds per 30 days, while the median residual standard error was 4.118 seconds. These results describe the performances recorded in this database extract. They do not represent complete seasons for every athlete or isolate changes in fitness.
+In the primary cohort, pair-level median absolute change differed by source gender category: 7.40 seconds for F and 4.31 seconds for M. The pooled pair-level median was 4.98 seconds, but it is secondary because the dataset recommends gender-stratified analysis and the category sample sizes differ. The median athlete-season standard deviation and coefficient of variation across all groups were 5.226 seconds and 1.782%, respectively. A linear time trend was also fitted within each eligible athlete-season to separate steady progression from scatter around that trend. The median fitted trend was -3.615 seconds per 30 days, while the median residual standard error was 4.118 seconds. These results describe the performances recorded in this database extract. They do not represent complete seasons for every athlete or isolate changes in fitness.
 
 ## 1. Research question
 
@@ -31,15 +31,15 @@ I selected records meeting all of the following conditions:
 
 - Sport: Outdoor Track (`sport_id = 3`).
 - Event: 1500m (`running_event_id = 11`).
-- Meet date: August 1, 2023 through July 31, 2026, inclusive.
+- Meet start date: August 1, 2023 through July 31, 2026, inclusive.
 
-The result, athlete, and meet tables were joined using their database identifiers. Result times were converted to seconds. If an athlete had multiple 1500m entries at the same meet, only the fastest entry was retained. This makes the unit of observation one athlete's performance at one meet, rather than multiple heat or event-type entries from the same meet.
+The result, athlete, and meet tables were joined using their database identifiers. Result times were converted to seconds. The source has no individual event date in `result.csv`; `meet.csv` supplies meet start and end dates. Both dates are retained. If an athlete had multiple 1500m entries at the same meet, only the fastest entry was retained. This makes the unit of observation one athlete's performance at one meet, rather than multiple heat or event-type entries from the same meet.
 
 The filtered source contained 3,488 rows. Removing the one extra athlete-meet entry left 3,487 athlete-meet performances from 1,897 distinct athletes. The preparation script checks these counts and stops if the pinned source does not reproduce them.
 
 ### Sample construction
 
-The season is defined as the calendar year of the meet date. An athlete can therefore contribute more than one athlete-season if they appear in multiple years.
+The season is labeled by the calendar year of the meet start date. All selected 1500m outdoor results fall between February and May, so this year label does not split a year's observed outdoor season across the NRCD-recommended August 1 to July 31 school-year boundary. An athlete can contribute more than one athlete-season if they appear in multiple years.
 
 The analysis uses three minimum-race thresholds:
 
@@ -67,7 +67,7 @@ Standard deviation does not distinguish between irregular fluctuation and a stea
 
 ### Successive-race changes
 
-Performances were ordered by meet date. For each adjacent pair, the change was calculated as current time minus previous time, in seconds. A positive value means the later time was slower. A negative value means the later time was faster. Absolute changes were used when summarizing the typical size of a change, regardless of direction. Percentage change was calculated relative to the previous time.
+Performances were ordered by meet start date, with meet ID as a deterministic tie-breaker. For each adjacent pair, the change was calculated as current time minus previous time, in seconds. The exact event date is unavailable in the source. All successive meet date ranges in the 2+, 3+, and 4+ cohorts are non-overlapping, so the chronological ordering is supported, but the exact calendar-day interval between races is not known. A positive value means the later time was slower. A negative value means the later time was faster. Absolute changes were used when summarizing the typical size of a change, regardless of direction. Percentage change was calculated relative to the previous time.
 
 Two summaries are reported:
 1. The median of each athlete-season's own median absolute successive change. This gives every athlete-season equal weight.
@@ -77,17 +77,21 @@ These statistics answer slightly different questions and should not be treated a
 
 ### Race spacing and absolute performance change
 
-As an exploratory follow-up, I calculated the calendar-day interval between each pair of successive recorded races and examined whether longer intervals were associated with larger absolute time changes. The analysis uses the same primary cohort of athlete-seasons with at least three recorded races. The outcome is the absolute difference, in seconds, between the two adjacent performances. The interval is the number of calendar days between their meet dates.
+As an exploratory follow-up, I examined whether the number of calendar days between successive meet start dates was associated with the absolute time change. The analysis uses the primary cohort of athlete-seasons with at least three recorded performances. The meet-start gap is a proxy for race spacing, not the exact time between individual 1500m events.
 
-I used Spearman's rank correlation rather than ordinary Pearson correlation because the relationship need not be linear and the change values may be affected by outliers. To account for repeated observations from the same runner, I calculated a percentile confidence interval using 2,000 bootstrap resamples of distinct athlete IDs. All eligible pairs from a selected athlete were retained together in each resample. This interval describes resampling uncertainty within the observed dataset, not uncertainty caused by missing races or non-random database coverage.
+The source supplies a meet start date and end date. For each pair, the possible event-date gap is bounded by (current meet start minus previous meet end) and (current meet end minus previous meet start). All 533 successive meet pairs have non-overlapping meet date ranges. The median meet-start gap is 13 days; the median lower and upper bounds for the possible event-date gap are 12 and 14 days. 397 pairs have at least one multi-day meet endpoint. Repeating the association calculation using meet end dates and meet-span midpoints provides a date-proxy sensitivity check.
 
-This is an association analysis, not a test of a recovery-time intervention. Race spacing may be related to meet scheduling, training plans, competition level, season timing, or other factors. A correlation cannot establish that a longer interval caused a smaller or larger performance change.
+I used Spearman's rank correlation rather than ordinary Pearson correlation because the relationship need not be linear and the change values may be affected by outliers. The 95% percentile interval uses 2,000 bootstrap resamples of distinct athlete IDs, retaining all eligible pairs from each sampled athlete together. The interval describes resampling uncertainty within the observed dataset, not uncertainty caused by missing races or non-random database coverage.
+
+This is an observational association, not a test of a recovery-time intervention. Meet scheduling, training plans, competition level, season timing, and other factors may influence both variables. A correlation cannot establish that a longer interval caused a smaller or larger performance change.
 
 ### Adjustment for a linear time trend
 
 For athlete-seasons with at least three races and more than one distinct race date, I fitted an ordinary least-squares line relating time in seconds to elapsed calendar days. The slope is reported as seconds per 30 days. I then calculated the residual standard error as the square root of the residual sum of squares divided by (n - 2). This measures the typical size of the deviations around the fitted linear trend, using the conventional residual degrees of freedom for a line with an intercept and slope. It is a descriptive adjustment, not a physiological model. With only three races, it is based on one residual degree of freedom and can be unstable. It is therefore a supplementary result rather than the primary measure.
 
 ### Athlete-cluster bootstrap intervals
+
+Bootstrap percentile endpoints are calculated using linear interpolation between ordered resample estimates (Hyndman-Fan type 7). The same method is used for the pooled and gender-specific intervals.
 
 To quantify resampling uncertainty, I used 2,000 percentile bootstrap resamples of distinct athlete IDs in the primary cohort. When an athlete was selected, all of that athlete's qualifying athlete-seasons were included together. This preserves the dependence between multiple seasons contributed by the same athlete. The interval endpoints are the 2.5th and 97.5th percentiles of the bootstrap estimates.
 
@@ -128,11 +132,11 @@ The median fitted trend was negative, meaning that the typical fitted line showe
 
 ### Race spacing and absolute performance change
 
-The primary cohort contains 533 successive-race pairs from 213 distinct athletes. The median interval between recorded races was 13 days. The Spearman rank correlation between the interval in days and the absolute time change was **0.0803**, indicating a very weak positive association in this sample.
+The primary cohort contains 533 successive meet comparisons from 213 distinct athletes. The median meet-start gap is 13 days. The Spearman rank correlation between meet-start gap and absolute time change is **0.0803**, a very weak positive association.
 
-The athlete-cluster bootstrap 95% interval was **-0.0076 to 0.1658**. Because the interval includes zero, the data do not provide a clear indication of a monotonic association between the time between recorded races and the size of the next time change. The point estimate is small, and the interval is compatible with little or no association.
+The athlete-cluster bootstrap 95% interval is reported in the generated analysis output. It includes zero, so the data do not provide a clear indication of a monotonic association. Using meet end dates and meet-span midpoints yields similarly small correlations (approximately 0.0788 and 0.0772). The median bounds for the possible actual event-date gap are 12 to 14 days. No successive meet windows overlap.
 
-This should not be interpreted as evidence that race spacing has no effect on performance. The interval measures resampling uncertainty among the athletes represented in this dataset, and the database may omit races. The observed interval between two recorded meets may therefore differ from the athlete's actual time since their previous competition. Training plans, race schedules, competition conditions, and season timing may also affect both variables. The analysis is observational and cannot identify a causal effect.
+This should not be interpreted as evidence that time between races has no effect on performance. The source does not provide individual event dates and may omit competitions. The analysis is observational and cannot identify a causal effect.
 
 ### Sensitivity to the minimum number of races
 
@@ -146,10 +150,21 @@ The pooled median absolute pair change is similar across the three thresholds, r
 
 ### Results by gender
 
-| Gender category in source | Athlete-season groups | Distinct athletes | Median within-season SD | Median CV | Median athlete-season absolute change |
+The NRCD datasheet recommends gender-stratified analysis. Pair-level changes are therefore shown separately below; the pooled 4.98-second median is secondary and is affected by the greater number of recorded M-category comparisons.
+
+| Gender category in source | Athlete-season groups | Distinct athletes | Pairs | Median pair absolute change | Median pair absolute percentage change |
 |---|---:|---:|---:|---:|---:|
-| F | 66 | 62 | 8.1755 seconds | 2.3975% | 8.36 seconds |
-| M | 167 | 151 | 4.582 seconds | 1.6516% | 4.98 seconds |
+| F | 66 | 62 | 152 | 7.395 seconds | 2.1968% |
+| M | 167 | 151 | 381 | 4.31 seconds | 1.5195% |
+
+The corresponding athlete-season summaries are:
+
+| Gender category | Median within-season SD | Median CV | Median athlete-season median absolute change |
+|---|---:|---:|---:|
+| F | 8.1755 seconds | 2.3975% | 8.36 seconds |
+| M | 4.582 seconds | 1.6516% | 4.98 seconds |
+
+Gender-specific athlete-cluster bootstrap intervals for the pair-level medians are included in the generated JSON and Markdown summaries. These descriptive differences should not be interpreted as evidence that one group is inherently more or less consistent. The dataset does not control for differences in athlete composition, race schedules, performance levels, or completeness of recorded results.
 
 The recorded female and male categories have different sample sizes. These descriptive differences should not be interpreted as evidence that one group is inherently more or less consistent. The dataset does not control for differences in athlete composition, race schedules, performance levels, or the completeness of recorded results.
 
@@ -168,9 +183,10 @@ These season summaries are not directly comparable as complete annual samples. T
 The workflow generates three figures from the prepared data:
 
 1. **Successive-race change distribution:** a histogram of absolute time differences across the 533 adjacent-race pairs in the primary cohort, with the pooled median marked.
-2. **Within-season variability by year:** boxplots of athlete-season sample standard deviations for 2024, 2025, and 2026. The 2026 group is explicitly marked as partial.\n3. **Race spacing and absolute change:** a scatter plot of the number of days between successive recorded races against the absolute difference in their 1500m times.
+2. **Within-season variability by year:** boxplots of athlete-season sample standard deviations for 2024, 2025, and 2026. The 2026 group is explicitly marked as partial.
+3. **Meet-start gap and absolute change:** a scatter plot of the number of days between successive meet start dates (a proxy for race spacing) against the absolute difference in their 1500m times.
 
-The PNG and SVG versions, along with the generated CSV tables and JSON summary, are available as the `1500m-analysis-outputs` artifact from the [successful analysis workflow](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723650130). Open the run and download the artifact in its Artifacts section.
+The PNG and SVG versions, along with the generated CSV tables and JSON summary, are available as the `1500m-analysis-outputs` artifact from the [successful analysis workflow](https://github.com/jmathew89/1500m-performance-variability/actions/workflows/tests.yml). Open the run and download the artifact in its Artifacts section.
 
 ## 5. Limitations
 
@@ -180,7 +196,9 @@ The PNG and SVG versions, along with the generated CSV tables and JSON summary, 
 4. **Unequal observation counts.** Athlete-seasons have different numbers of recorded races. Pair-level summaries give more weight to athlete-seasons with more races, while athlete-season-level summaries give each group equal weight.
 5. **No causal interpretation.** Race times are influenced by training, tactics, competition, weather, track conditions, and other circumstances. This analysis cannot isolate fitness or explain the cause of a change.
 6. **Simple trend model.** A straight line may not describe an athlete's actual progression. Training and racing patterns can be nonlinear, and the residual standard error is especially uncertain for athlete-seasons with only three races.
-7. **Race spacing is observational.** The interval between recorded meets does not necessarily equal time since an athlete last raced, because the dataset may omit competitions. Any association with the next time change may reflect scheduling, training, competition, or other factors rather than the interval itself.\n8. **Same-day meets.** If an athlete has results at separate meets on the same date, the chronological ordering uses meet ID to break the date tie. The order of those same-day results may not represent the actual sequence.
+7. **No event-specific dates.** The source provides meet start and end dates, not the exact date of each athlete's 1500m. The date range is retained and used to bound possible intervals; the meet-start gap is only a proxy.
+8. **Race spacing is observational.** The interval between recorded meets may differ from time since an athlete last raced, and the database may omit competitions. Any association with the next time change may reflect scheduling, training, competition, or other factors rather than the interval itself.
+9. **Same-day meets.** If an athlete has results at separate meets on the same date, the chronological ordering uses meet ID to break the date tie. The order of those same-day results may not represent the actual sequence.
 
 ## 6. Conclusion
 
@@ -188,7 +206,7 @@ In the recorded NRCD sample, collegiate club runners' successive outdoor 1500m t
 
 A linear adjustment produced a median fitted trend of -3.615 seconds per 30 days and a median residual standard error of 4.118 seconds. The exploratory association between race spacing and absolute change was very weak (Spearman rho = 0.0803), with an athlete-cluster bootstrap interval from -0.0076 to 0.1658. The interval includes zero, so the data do not show a clear monotonic relationship. This reinforces the importance of distinguishing season-long progression from deviations around a trend, although the simple model is not sufficient to identify underlying fitness changes.
 
-The most defensible conclusion is limited to the available records: successive 1500m performances in this collegiate club dataset often varied by a few seconds, and the typical size of that variation was broadly similar across the tested minimum-race thresholds. A broader claim about all collegiate runners, or about physiological consistency, would require more complete race histories and additional contextual data.
+The most defensible conclusion is limited to the available records: successive 1500m performances in this collegiate club dataset commonly differed by several seconds. Pair-level changes differ between the two source gender categories, so the category-specific results are more informative than the pooled median. The central pair-level result changes only modestly across the tested minimum-race thresholds. A broader claim about all collegiate runners, or about physiological consistency, would require more complete race histories and additional contextual data.
 
 ## Data attribution
 
