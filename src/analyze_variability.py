@@ -109,7 +109,7 @@ def summarize_athlete_season(
     trend_slope: float | str = ""
     trend_residual_se: float | str = ""
     if len(ordered) >= 3:
-        days = [(row["meet_start_date"] - ordered[0]["meet_date"]).days for row in ordered]
+        days = [(row["meet_start_date"] - ordered[0]["meet_start_date"]).days for row in ordered]
         mean_days = statistics.mean(days)
         denominator = sum((day - mean_days) ** 2 for day in days)
         if denominator > 0:
