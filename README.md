@@ -117,7 +117,7 @@ Men's and women's results are summarized separately. Comparisons between groups 
 
 ## Generated figures and analysis outputs
 
-The automated workflow generates the three figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [latest successful workflow run](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723295325). The artifact is temporary and expires after the retention period shown by GitHub Actions.
+The automated workflow generates the three figures, processed CSV tables, and machine-readable summaries. Download them from the `1500m-analysis-outputs` artifact on the [latest successful workflow run](https://github.com/jmathew89/1500m-performance-variability/actions/runs/51723650130). The artifact is temporary and expires after the retention period shown by GitHub Actions.
 
 ## Reproducibility
 
