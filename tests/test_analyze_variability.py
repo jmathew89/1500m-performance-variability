@@ -109,12 +109,20 @@ class AthleteSeasonTests(unittest.TestCase):
         self.assertEqual(pairs[0]["days_between_meet_starts"], 14)
         self.assertEqual(pairs[1]["days_between_meet_starts"], 17)
 
+    def test_multiday_meet_produces_gap_bounds(self):
+        rows = [dict(row) for row in self.rows[:3]]
+        rows[0]["meet_end_date"] = date(2025, 3, 3)
+        _, pairs = summarize_athlete_season("A", 2025, rows)
+        self.assertEqual(pairs[0]["days_between_meet_starts"], 14)
+        self.assertEqual(pairs[0]["minimum_possible_race_gap_days"], 12)
+        self.assertEqual(pairs[0]["maximum_possible_race_gap_days"], 14)
+
     def test_meet_end_date_is_validated(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.csv"
             path.write_text(
-                "athlete_id,season,meet_id,meet_start_date,meet_end_date,time_seconds\\n"
-                "A,2025,1,2025-03-02,2025-03-01,250.0\\n",
+                "athlete_id,season,meet_id,meet_start_date,meet_end_date,time_seconds\n"
+                "A,2025,1,2025-03-02,2025-03-01,250.0\n",
                 encoding="utf-8",
             )
             with self.assertRaises(ValueError):
