@@ -330,7 +330,7 @@ def race_spacing_analysis(
         ),
         "minimum_possible_race_gap_days": min(minimum_gaps),
         "maximum_possible_race_gap_days": max(maximum_gaps),
-        "pairs_with_overlapping_meet_date_ranges": sum(
+        "pairs_with_nonpositive_minimum_possible_gap": sum(
             gap <= 0 for gap in minimum_gaps
         ),
         "pairs_with_multiday_meet_endpoint": multi_day_endpoints,
@@ -795,7 +795,7 @@ def write_analysis_outputs(
         f"- Correlation using meet end dates: {spacing['date_proxy_sensitivity']['meet_end_date_rho']}",
         f"- Correlation using meet-span midpoints: {spacing['date_proxy_sensitivity']['meet_span_midpoint_rho']}",
         f"- Median possible race-gap range: {spacing['median_minimum_possible_race_gap_days']} to {spacing['median_maximum_possible_race_gap_days']} days",
-        f"- Pairs with overlapping meet date ranges: {spacing['pairs_with_overlapping_meet_date_ranges']}",
+        f"- Pairs with overlapping meet date ranges: {spacing['pairs_with_nonpositive_minimum_possible_gap']}",
         f"- Pairs with a multi-day meet at either endpoint: {spacing['pairs_with_multiday_meet_endpoint']}",
         "",
         "The source does not provide individual event dates, so meet-start spacing is a proxy. This exploratory association does not show that race spacing causes a performance change.",
