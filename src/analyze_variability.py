@@ -123,6 +123,7 @@ def summarize_athlete_season(
             "previous_meet_name": previous.get("meet_name", ""),
             "previous_time_seconds": round(previous_time, 2),
             "current_meet_date": current["meet_date"].isoformat(),
+            "days_between_races": (current["meet_date"] - previous["meet_date"]).days,
             "current_meet_id": current["meet_id"],
             "current_meet_name": current.get("meet_name", ""),
             "current_time_seconds": round(current_time, 2),
@@ -159,6 +160,113 @@ def summarize_athlete_season(
     }
     return summary, pairs
 
+
+
+def average_ranks(values: list[float]) -> list[float]:
+    """Return one-based average ranks, assigning mean ranks to ties."""
+    order = sorted(range(len(values)), key=lambda index: values[index])
+    ranks = [0.0] * len(values)
+    start = 0
+    while start < len(order):
+        end = start + 1
+        while end < len(order) and values[order[end]] == values[order[start]]:
+            end += 1
+        average_rank = ((start + 1) + end) / 2
+        for position in range(start, end):
+            ranks[order[position]] = average_rank
+        start = end
+    return ranks
+
+
+def spearman_correlation(x_values: list[float], y_values: list[float]) -> float | None:
+    """Calculate Spearman's rank correlation, including average ranks for ties."""
+    if len(x_values) != len(y_values) or len(x_values) < 2:
+        return None
+    x_ranks = average_ranks(x_values)
+    y_ranks = average_ranks(y_values)
+    x_mean = statistics.mean(x_ranks)
+    y_mean = statistics.mean(y_ranks)
+    numerator = sum((x - x_mean) * (y - y_mean)
+                    for x, y in zip(x_ranks, y_ranks))
+    x_ss = sum((x - x_mean) ** 2 for x in x_ranks)
+    y_ss = sum((y - y_mean) ** 2 for y in y_ranks)
+    denominator = math.sqrt(x_ss * y_ss)
+    return numerator / denominator if denominator else None
+
+
+def race_spacing_analysis(
+    pairs: list[dict[str, Any]],
+    summaries: list[dict[str, Any]],
+    repetitions: int = 2000,
+    seed: int = 20261225,
+) -> dict[str, Any]:
+    """Explore race-gap association with absolute adjacent-race change.
+
+    The primary analysis uses athlete-seasons with at least three races.
+    Bootstrap resampling is clustered by athlete ID to retain repeated
+    athlete-seasons and within-athlete pair dependence.
+    """
+    eligible_keys = {
+        (str(row["athlete_id"]), int(row["season"]))
+        for row in summaries if row["race_count"] >= PRIMARY_MIN_RACES
+    }
+    primary_pairs = [
+        pair for pair in pairs
+        if (str(pair["athlete_id"]), int(pair["season"])) in eligible_keys
+    ]
+    if len(primary_pairs) < 2:
+        return {"pair_count": len(primary_pairs), "spearman_rho": None,
+                "bootstrap_95_percent_interval": None}
+
+    gaps = [float(pair["days_between_races"]) for pair in primary_pairs]
+    absolute_changes = [
+        float(pair["absolute_change_seconds"]) for pair in primary_pairs
+    ]
+    rho = spearman_correlation(gaps, absolute_changes)
+
+    by_athlete: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for pair in primary_pairs:
+        by_athlete[str(pair["athlete_id"])].append(pair)
+    athlete_ids = sorted(by_athlete)
+    rng = random.Random(seed)
+    bootstrap_estimates: list[float] = []
+    for _ in range(repetitions):
+        sampled_ids = [rng.choice(athlete_ids) for _ in athlete_ids]
+        sampled_pairs = [
+            pair for athlete_id in sampled_ids for pair in by_athlete[athlete_id]
+        ]
+        estimate = spearman_correlation(
+            [float(pair["days_between_races"]) for pair in sampled_pairs],
+            [float(pair["absolute_change_seconds"]) for pair in sampled_pairs],
+        )
+        if estimate is not None:
+            bootstrap_estimates.append(estimate)
+
+    interval = None
+    if bootstrap_estimates:
+        ordered = sorted(bootstrap_estimates)
+        low = round(0.025 * (len(ordered) - 1))
+        high = round(0.975 * (len(ordered) - 1))
+        interval = {
+            "lower_95_percent": round(ordered[low], 4),
+            "upper_95_percent": round(ordered[high], 4),
+            "valid_resamples": len(ordered),
+        }
+
+    return {
+        "cohort": "athlete-seasons with at least three recorded races",
+        "pair_count": len(primary_pairs),
+        "distinct_athletes": len(athlete_ids),
+        "median_gap_days": round(statistics.median(gaps), 3),
+        "minimum_gap_days": min(gaps),
+        "maximum_gap_days": max(gaps),
+        "spearman_rho": round(rho, 4) if rho is not None else None,
+        "bootstrap_95_percent_interval": interval,
+        "bootstrap_method": (
+            f"{repetitions:,} percentile resamples of distinct athlete IDs; "
+            "all eligible pairs for each sampled athlete are retained together."
+        ),
+    }
 
 def median_or_none(values: list[float]) -> float | None:
     return round(statistics.median(values), 4) if values else None
@@ -334,6 +442,7 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         for threshold in SENSITIVITY_THRESHOLDS
     }
     bootstrap_intervals = bootstrap_confidence_intervals(summaries, all_pairs)
+    spacing = race_spacing_analysis(all_pairs, summaries)
     return {
         "research_question": (
             "How much do collegiate club runners' 1500m performances change "
@@ -355,6 +464,7 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         "all_athlete_season_groups": len(summaries),
         "cohorts": cohorts,
         "primary_cohort_bootstrap_95_percent_intervals": bootstrap_intervals,
+        "race_spacing_analysis": spacing,
         "bootstrap_method": (
             "2,000 percentile bootstrap resamples of distinct athlete IDs; all "
             "athlete-seasons for a sampled athlete are retained together."
@@ -383,7 +493,7 @@ def write_analysis_outputs(
         "athlete_id", "season", "previous_meet_date", "previous_meet_id",
         "previous_meet_name", "previous_time_seconds", "current_meet_date",
         "current_meet_id", "current_meet_name", "current_time_seconds",
-        "change_seconds", "absolute_change_seconds", "change_percent",
+        "days_between_races", "change_seconds", "absolute_change_seconds", "change_percent",
         "absolute_change_percent",
     ]
     with pair_path.open("w", encoding="utf-8", newline="") as handle:
@@ -438,6 +548,21 @@ def write_analysis_outputs(
                 f"| {label} | {interval['lower_95_percent']} to "
                 f"{interval['upper_95_percent']} |"
             )
+    spacing = result["race_spacing_analysis"]
+    lines.extend([
+        "",
+        "## Race spacing and absolute performance change",
+        "",
+        f"- Eligible successive-race pairs: {spacing['pair_count']:,}",
+        f"- Distinct athletes: {spacing['distinct_athletes']:,}",
+        f"- Median interval between races: {spacing['median_gap_days']} days",
+        f"- Spearman rank correlation: {spacing['spearman_rho']}",
+        f"- Athlete-cluster bootstrap 95% interval: "
+        f"{spacing['bootstrap_95_percent_interval']['lower_95_percent']} to "
+        f"{spacing['bootstrap_95_percent_interval']['upper_95_percent']}",
+        "",
+        "The association is exploratory and does not show that the time between races causes a performance change.",
+    ])
     lines.extend([
         "",
         "## Cohort sensitivity checks",
