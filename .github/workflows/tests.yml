@@ -14,5 +14,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Download and prepare the pinned dataset
+        run: python src/prepare_data.py
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
