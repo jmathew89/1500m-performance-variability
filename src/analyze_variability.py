@@ -294,7 +294,7 @@ def write_analysis_outputs(
         f"- Median athlete-season median absolute successive change: "
         f"{primary['median_athlete_season_absolute_change_seconds']} seconds",
         f"- Median absolute change across all successive pairs: "
-        f"{primary['pair_level_median_median_absolute_change_seconds'] if 'pair_level_median_median_absolute_change_seconds' in primary else primary['pair_level_median_absolute_change_seconds']} seconds",
+        f"{primary['pair_level_median_absolute_change_seconds']} seconds",
         f"- Median absolute successive percentage change across all pairs: "
         f"{primary['pair_level_median_absolute_change_percent']}%",
         "",
@@ -310,6 +310,36 @@ def write_analysis_outputs(
             f"| {threshold}+ | {cohort['athlete_season_groups']} | "
             f"{cohort['distinct_athletes']} | {cohort['successive_pairs']} | "
             f"{cohort['pair_level_median_absolute_change_seconds']} |"
+        )
+    lines.extend([
+        "",
+        "## Results by gender",
+        "",
+        "| Gender | Athlete-season groups | Distinct athletes | Median within-season SD (seconds) | Median within-season CV (%) | Median athlete-season absolute change (seconds) |",
+        "|---|---:|---:|---:|---:|---:|",
+    ])
+    for gender, stats in primary["by_gender"].items():
+        lines.append(
+            f"| {gender} | {stats['athlete_season_groups']} | "
+            f"{stats['distinct_athletes']} | "
+            f"{stats['median_within_season_sd_seconds']} | "
+            f"{stats['median_within_season_cv_percent']} | "
+            f"{stats['median_athlete_season_absolute_change_seconds']} |"
+        )
+    lines.extend([
+        "",
+        "## Results by season",
+        "",
+        "| Season | Athlete-season groups | Distinct athletes | Performances | Median within-season SD (seconds) | Median within-season CV (%) | Median athlete-season absolute change (seconds) |",
+        "|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+    for season, stats in primary["by_season"].items():
+        lines.append(
+            f"| {season} | {stats['athlete_season_groups']} | "
+            f"{stats['distinct_athletes']} | {stats['performances']} | "
+            f"{stats['median_within_season_sd_seconds']} | "
+            f"{stats['median_within_season_cv_percent']} | "
+            f"{stats['median_athlete_season_absolute_change_seconds']} |"
         )
     lines.extend([
         "",
