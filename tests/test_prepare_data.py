@@ -8,6 +8,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from prepare_data import (  # noqa: E402
     build_clean_records,
     count_audit_metrics,
+    git_blob_sha1,
     parse_time_seconds,
 )
 
@@ -18,6 +19,12 @@ class ParseTimeTests(unittest.TestCase):
 
     def test_hours_minutes_and_seconds(self):
         self.assertAlmostEqual(parse_time_seconds("1:02:03.20"), 3723.2)
+
+    def test_git_blob_sha1_matches_git_object_hash(self):
+        self.assertEqual(
+            git_blob_sha1(b"test\\n"),
+            "9daeafb9864cf43055ae93beb0afd6c7d144bfa4",
+        )
 
     def test_seconds_only(self):
         self.assertAlmostEqual(parse_time_seconds("59.80"), 59.8)
