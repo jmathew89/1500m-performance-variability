@@ -55,6 +55,21 @@ class AthleteSeasonTests(unittest.TestCase):
         self.assertEqual(pairs[1]["change_seconds"], -10.0)
         self.assertAlmostEqual(pairs[0]["change_percent"], 2.0)
 
+    def test_linear_trend_adjustment(self):
+        rows = [
+            make_row("C", 2025, "1", "2025-03-01", 250.0),
+            make_row("C", 2025, "2", "2025-03-11", 248.0),
+            make_row("C", 2025, "3", "2025-03-21", 246.0),
+        ]
+        summary, _ = summarize_athlete_season("C", 2025, rows)
+        self.assertEqual(summary["linear_trend_seconds_per_30_days"], -6.0)
+        self.assertEqual(summary["trend_residual_standard_error_seconds"], 0.0)
+
+    def test_trend_adjustment_unavailable_with_two_races(self):
+        summary, _ = summarize_athlete_season("B", 2025, self.rows[3:5])
+        self.assertEqual(summary["linear_trend_seconds_per_30_days"], "")
+        self.assertEqual(summary["trend_residual_standard_error_seconds"], "")
+
     def test_cohort_counts_and_pair_counts(self):
         result, summaries, pairs = analyze_records(self.rows)
         self.assertEqual(len(summaries), 3)
