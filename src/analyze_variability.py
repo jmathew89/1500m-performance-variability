@@ -33,7 +33,8 @@ def read_processed_results(path: Path = INPUT_PATH) -> list[dict[str, Any]]:
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         for line_number, row in enumerate(csv.DictReader(handle), start=2):
             try:
-                meet_date = date.fromisoformat(row["meet_date"])
+                meet_start_date = date.fromisoformat(row["meet_start_date"])
+                meet_end_date = date.fromisoformat(row["meet_end_date"])
                 time_seconds = float(row["time_seconds"])
                 season = int(row["season"])
             except (KeyError, TypeError, ValueError) as exc:
@@ -44,12 +45,25 @@ def read_processed_results(path: Path = INPUT_PATH) -> list[dict[str, Any]]:
                 raise ValueError(
                     f"Invalid time_seconds on CSV line {line_number}"
                 )
-            if season != meet_date.year:
+            if meet_end_date < meet_start_date:
                 raise ValueError(
-                    f"Season does not match meet_date on CSV line {line_number}"
+                    f"Meet end date precedes start date on CSV line {line_number}"
                 )
-            records.append({**row, "meet_date": meet_date,
-                            "time_seconds": time_seconds, "season": season})
+            if season != meet_start_date.year:
+                raise ValueError(
+                    f"Season does not match meet_start_date on CSV line {line_number}"
+                )
+            if not row.get("athlete_id") or not row.get("meet_id"):
+                raise ValueError(
+                    f"Missing athlete_id or meet_id on CSV line {line_number}"
+                )
+            records.append({
+                **row,
+                "meet_start_date": meet_start_date,
+                "meet_end_date": meet_end_date,
+                "time_seconds": time_seconds,
+                "season": season,
+            })
     return records
 
 
@@ -73,7 +87,7 @@ def group_athlete_seasons(
         groups[key].append(row)
 
     for rows in groups.values():
-        rows.sort(key=lambda row: (row["meet_date"], str(row["meet_id"])))
+        rows.sort(key=lambda row: (row["meet_start_date"], str(row["meet_id"])))
     return dict(groups)
 
 
@@ -84,7 +98,7 @@ def summarize_athlete_season(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Return one athlete-season summary and its successive-race comparisons."""
     ordered = sorted(
-        rows, key=lambda row: (row["meet_date"], str(row["meet_id"]))
+        rows, key=lambda row: (row["meet_start_date"], str(row["meet_id"]))
     )
     times = [float(row["time_seconds"]) for row in ordered]
     mean_time = statistics.mean(times)
@@ -95,7 +109,7 @@ def summarize_athlete_season(
     trend_slope: float | str = ""
     trend_residual_se: float | str = ""
     if len(ordered) >= 3:
-        days = [(row["meet_date"] - ordered[0]["meet_date"]).days for row in ordered]
+        days = [(row["meet_start_date"] - ordered[0]["meet_date"]).days for row in ordered]
         mean_days = statistics.mean(days)
         denominator = sum((day - mean_days) ** 2 for day in days)
         if denominator > 0:
@@ -118,12 +132,23 @@ def summarize_athlete_season(
         pairs.append({
             "athlete_id": athlete_id,
             "season": season,
-            "previous_meet_date": previous["meet_date"].isoformat(),
+            "gender": str(ordered[0].get("gender", "")),
+            "previous_meet_start_date": previous["meet_start_date"].isoformat(),
+            "previous_meet_end_date": previous["meet_end_date"].isoformat(),
             "previous_meet_id": previous["meet_id"],
             "previous_meet_name": previous.get("meet_name", ""),
             "previous_time_seconds": round(previous_time, 2),
-            "current_meet_date": current["meet_date"].isoformat(),
-            "days_between_races": (current["meet_date"] - previous["meet_date"]).days,
+            "current_meet_start_date": current["meet_start_date"].isoformat(),
+            "current_meet_end_date": current["meet_end_date"].isoformat(),
+            "days_between_meet_starts": (
+                current["meet_start_date"] - previous["meet_start_date"]
+            ).days,
+            "minimum_possible_race_gap_days": (
+                current["meet_start_date"] - previous["meet_end_date"]
+            ).days,
+            "maximum_possible_race_gap_days": (
+                current["meet_end_date"] - previous["meet_start_date"]
+            ).days,
             "current_meet_id": current["meet_id"],
             "current_meet_name": current.get("meet_name", ""),
             "current_time_seconds": round(current_time, 2),
@@ -142,8 +167,8 @@ def summarize_athlete_season(
         "season": season,
         "gender": str(ordered[0].get("gender", "")),
         "race_count": len(ordered),
-        "first_race_date": ordered[0]["meet_date"].isoformat(),
-        "last_race_date": ordered[-1]["meet_date"].isoformat(),
+        "first_meet_start_date": ordered[0]["meet_start_date"].isoformat(),
+        "last_meet_start_date": ordered[-1]["meet_start_date"].isoformat(),
         "mean_time_seconds": round(mean_time, 3),
         "sample_sd_seconds": round(sd_time, 3),
         "coefficient_of_variation_percent": round(cv_percent, 4),
@@ -218,7 +243,7 @@ def race_spacing_analysis(
         return {"pair_count": len(primary_pairs), "spearman_rho": None,
                 "bootstrap_95_percent_interval": None}
 
-    gaps = [float(pair["days_between_races"]) for pair in primary_pairs]
+    gaps = [float(pair["days_between_meet_starts"]) for pair in primary_pairs]
     absolute_changes = [
         float(pair["absolute_change_seconds"]) for pair in primary_pairs
     ]
@@ -236,7 +261,7 @@ def race_spacing_analysis(
             pair for athlete_id in sampled_ids for pair in by_athlete[athlete_id]
         ]
         estimate = spearman_correlation(
-            [float(pair["days_between_races"]) for pair in sampled_pairs],
+            [float(pair["days_between_meet_starts"]) for pair in sampled_pairs],
             [float(pair["absolute_change_seconds"]) for pair in sampled_pairs],
         )
         if estimate is not None:
@@ -267,6 +292,20 @@ def race_spacing_analysis(
             "all eligible pairs for each sampled athlete are retained together."
         ),
     }
+
+def percentile(values: list[float], probability: float) -> float:
+    """Calculate a linearly interpolated percentile (Hyndman-Fan type 7)."""
+    if not values:
+        raise ValueError("Cannot calculate a percentile from an empty sample.")
+    if not 0 <= probability <= 1:
+        raise ValueError("Percentile probability must be between 0 and 1.")
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * probability
+    lower = math.floor(position)
+    upper = math.ceil(position)
+    fraction = position - lower
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+
 
 def median_or_none(values: list[float]) -> float | None:
     return round(statistics.median(values), 4) if values else None
