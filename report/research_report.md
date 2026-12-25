@@ -193,11 +193,12 @@ These season summaries are not directly comparable as complete annual samples. T
 
 ### Figures and reproducible outputs
 
-The workflow generates three figures from the prepared data:
+The workflow generates four figures from the prepared data:
 
-1. **Successive-race change distribution:** a histogram of absolute time differences across the 533 adjacent-race pairs in the primary cohort, with the pooled median marked.
+1. **Successive-race change distribution:** a histogram of absolute time differences across the 533 adjacent-race pairs in the primary cohort, with the pooled median marked. This pooled view is secondary to the category-specific results.
 2. **Within-season variability by year:** boxplots of athlete-season sample standard deviations for 2024, 2025, and 2026. The 2026 group is explicitly marked as partial.
 3. **Meet-start gap and absolute change:** a scatter plot of the number of days between successive meet start dates (a proxy for race spacing) against the absolute difference in their 1500m times.
+4. **Pair-level changes by source gender category:** boxplots with overlaid individual observations for F and M source categories. This figure makes the recommended stratified comparison visible while retaining the warning that the observed category differences are descriptive, not evidence of inherent differences in consistency.
 
 The PNG and SVG versions, along with the generated CSV tables and JSON summary, are available as the `1500m-analysis-outputs` artifact from the [successful analysis workflow](https://github.com/jmathew89/1500m-performance-variability/actions/workflows/tests.yml). Open the run and download the artifact in its Artifacts section.
 
