@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite it as follows."
+title: "1500m Performance Variability"
+authors:
+  - family-names: "Mathew"
+    given-names: "Jonah"
+version: 0.1.0
+repository-code: "https://github.com/jmathew89/1500m-performance-variability"
