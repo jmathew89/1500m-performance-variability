@@ -1,6 +1,6 @@
 # 1500m Performance Variability
 
-A small, reproducible study of how collegiate club runners' outdoor 1500m performances change between competitions within the same track season.
+A reproducible descriptive study of how collegiate club runners' outdoor 1500m performances change between successive competitions within the same track season.
 
 ## Research question
 
@@ -23,19 +23,24 @@ If an athlete has more than one 1500m entry at the same meet, the script keeps t
 
 ## Quick start
 
-Requires Python 3.10 or newer. Data preparation and tests use only the Python standard library.
+Requires Python 3.10 or newer. Preparation, analysis, and tests use only the Python standard library.
 
 ```bash
 python src/prepare_data.py
+python src/analyze_variability.py
 python -m unittest discover -s tests -v
 ```
 
-On the first run, the script downloads the source tables into `data/raw/nrcd_v2.1.0/`. It then creates:
+On the first run, preparation downloads the source tables into `data/raw/nrcd_v2.1.0/`. The scripts then create:
 
 - `data/processed/1500m_outdoor_results_2023_2026.csv`
 - `outputs/data_audit.json`
+- `data/processed/athlete_season_summaries.csv`
+- `data/processed/successive_race_comparisons.csv`
+- `outputs/analysis_summary.json`
+- `outputs/analysis_summary.md`
 
-Use `--refresh` to download the pinned source files again.
+Use `python src/prepare_data.py --refresh` to download the pinned source files again. To rerun analysis without downloading data, run only `python src/analyze_variability.py`.
 
 ## Initial audit targets
 
@@ -52,11 +57,21 @@ The v2.1.0 source tables were audited before this project was started. The prepa
 
 These are validation targets, not conclusions about performance variability. The preparation script checks the counts and stops if they do not match.
 
-## Planned analysis
+## Analysis design
 
-The primary analysis will summarize successive-race time changes within each athlete-season. It will report absolute changes in seconds and relative changes as percentages. Each athlete-season will contribute one summary to group-level summaries, so athletes with more races do not automatically receive more weight.
+The unit of analysis is an **athlete-season**. The primary cohort includes athlete-seasons with at least three recorded races. Cohorts with at least two and at least four races are included as sensitivity checks.
 
-Men's and women's results will be summarized separately. Comparisons between groups will be cautious because the available sample sizes differ.
+For each athlete-season, the analysis calculates:
+- Number of recorded races and the season's mean 1500m time.
+- Sample standard deviation and coefficient of variation.
+- Median absolute change between successive race times.
+- Median absolute percentage change between successive race times.
+
+A successive change is calculated as the later time minus the earlier time. A positive change means the later performance was slower. Percentage change is relative to the earlier time.
+
+The analysis reports two different summaries of successive changes. Athlete-season medians give each athlete-season equal weight. Pair-level medians pool all successive comparisons, so athlete-seasons with more recorded races contribute more pairs. Both are reported rather than conflated.
+
+Men's and women's results are summarized separately. Comparisons between groups will be cautious because the available sample sizes differ.
 
 ## Scope and limitations
 
@@ -65,6 +80,8 @@ Men's and women's results will be summarized separately. Comparisons between gro
 - The database anonymizes athletes. Its athlete IDs support repeat-result matching within the dataset, but do not identify people outside it.
 - Changes in race times can reflect fitness, training phase, race tactics, competition, weather, track conditions, and other factors. This project does not separate those causes.
 - The 2026 observations end in early May in the audited data, so 2026 is a partial season.
+- Some athletes appear in multiple seasons. Athlete-season groups therefore are not all independent.
+- Race-to-race changes are descriptive. They should not be interpreted as direct measurements of fitness or as causal effects.
 
 ## Project structure
 
@@ -76,8 +93,12 @@ Men's and women's results will be summarized separately. Comparisons between gro
 │   └── processed/
 ├── outputs/
 ├── report/
-├── src/prepare_data.py
-├── tests/test_prepare_data.py
+├── src/
+│   ├── analyze_variability.py
+│   └── prepare_data.py
+├── tests/
+│   ├── test_analyze_variability.py
+│   └── test_prepare_data.py
 ├── CITATION.cff
 ├── DATA_SOURCE.md
 ├── README.md
@@ -86,4 +107,4 @@ Men's and women's results will be summarized separately. Comparisons between gro
 
 ## Reproducibility
 
-The source version and commit are pinned in `src/prepare_data.py`. Source files are retained locally after downloading, and the processed output and audit are generated from those files. The preparation script uses no external Python packages.
+The source version and commit are pinned in `src/prepare_data.py`. Source files are retained locally after downloading, and all processed tables and analysis summaries are generated from those files. No external Python packages are required.
