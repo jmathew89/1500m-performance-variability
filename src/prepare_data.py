@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import time
@@ -30,6 +31,11 @@ SOURCE_REPOSITORY = (
     "d275327dba49d9f0afd5a614515b74ae949bbcd6/"
 )
 SOURCE_FILES = ("result.csv", "athlete.csv", "meet.csv")
+SOURCE_FILE_BLOB_SHAS = {
+    "result.csv": "41f5facbc8d11e91c9023497713d3a5d98115710",
+    "athlete.csv": "4ee8d27d58e470b8430ccc28742426ba8393773a",
+    "meet.csv": "e27035d34633c3a3624464243dc225a523cb5160",
+}
 SOURCE_VERSION = "2.1.0"
 SOURCE_COMMIT = "d275327dba49d9f0afd5a614515b74ae949bbcd6"
 
@@ -137,6 +143,29 @@ def download_source_files(refresh: bool = False) -> None:
             raise RuntimeError(
                 f"Could not download {filename} from {url} after four attempts"
             ) from last_error
+
+
+def git_blob_sha1(data: bytes) -> str:
+    """Return the SHA-1 used by Git for a blob's exact byte content."""
+    header = b"blob " + str(len(data)).encode("ascii") + bytes([0])
+    return hashlib.sha1(header + data).hexdigest()
+
+
+def verify_source_files() -> None:
+    """Verify cached source files against Git's immutable blob identifiers."""
+    for filename, expected_sha in SOURCE_FILE_BLOB_SHAS.items():
+        path = RAW_DIR / filename
+        if not path.exists():
+            raise FileNotFoundError(
+                f"Missing pinned source file: {path}. Run the preparation download first."
+            )
+        actual_sha = git_blob_sha1(path.read_bytes())
+        if actual_sha != expected_sha:
+            raise RuntimeError(
+                f"Source file integrity check failed for {filename}: "
+                f"expected {expected_sha}, got {actual_sha}"
+            )
+
 
 def read_csv(path: Path) -> list[dict[str, str]]:
     """Read a UTF-8 CSV file into dictionaries."""
@@ -350,6 +379,7 @@ def verify_expected_counts(audit: dict[str, object]) -> None:
 def prepare(refresh: bool = False, download: bool = True) -> dict[str, object]:
     if download:
         download_source_files(refresh=refresh)
+    verify_source_files()
 
     result_rows = read_csv(RAW_DIR / "result.csv")
     athlete_rows = read_csv(RAW_DIR / "athlete.csv")
